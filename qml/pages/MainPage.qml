@@ -43,6 +43,11 @@ Page {
         contentHeight: height // no scrolling; panels fill the screen
 
         PullDownMenu {
+            MenuItem { // hidden developer switch only (see app.spikeEnabled)
+                text: "Table spike"
+                visible: app.spikeEnabled
+                onClicked: pageStack.push(Qt.resolvedUrl("../spike/TableSpikePage.qml"))
+            }
             MenuItem {
                 text: qsTr("New game")
                 onClicked: pageStack.push(Qt.resolvedUrl("NewGameDialog.qml"))

@@ -76,6 +76,9 @@ Rectangle {
             { key: "energy",     glyph: "⚡", accent: app.pal.warning },
             { key: "experience", glyph: "✧", accent: app.pal.frostBlue },
             { key: "cmdTax",     glyph: "⛁", accent: app.pal.mutedText },
+            // the partner's tax: the same pill, marked B as in "Commander B";
+            // optional in older saves (missing reads as 0, so no pill)
+            { key: "cmdTaxPartner", glyph: "⛁ B", accent: app.pal.mutedText },
             { key: "rad",        glyph: "☢", accent: app.pal.warning }  // optional: older saves lack it
         ]
         for (var i = 0; i < defs.length; i++)

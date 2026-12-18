@@ -133,6 +133,16 @@ ApplicationWindow {
         key: "/apps/harbour-frostlife/seatingLayout"
         defaultValue: "rows"    // "rows" | "around"
     }
+    // Hidden developer switch for the table-layout device spike
+    // (qml/spike/). Off unless set by hand over SSH:
+    //     dconf write /apps/harbour-frostlife/spike true
+    // It only adds a "Table spike" entry to the main pulley menu.
+    ConfigurationValue {
+        id: cfgSpike
+        key: "/apps/harbour-frostlife/spike"
+        defaultValue: false
+    }
+    readonly property bool spikeEnabled: cfgSpike.value === true
     property alias keepAwake: cfgKeepAwake.value
     property alias trueBlack: cfgTrueBlack.value
     property alias seatingLayout: cfgSeating.value
@@ -169,5 +179,7 @@ ApplicationWindow {
 
     initialPage: Component { MainPage {} }
     cover: Qt.resolvedUrl("cover/CoverPage.qml")
-    allowedOrientations: Orientation.Portrait
+    // Portrait everywhere; the device spike page also tries landscape.
+    allowedOrientations: pageStack.currentPage && pageStack.currentPage.objectName === "tableSpike"
+                         ? Orientation.All : Orientation.Portrait
 }

@@ -9,6 +9,9 @@ DISTFILES += \
     qml/components/CounterPill.qml \
     qml/components/CounterChip.qml \
     qml/components/StepperRow.qml \
+    qml/components/TouchZone.qml \
+    qml/spike/TableSpikePage.qml \
+    qml/spike/SpikeSeat.qml \
     qml/pages/MainPage.qml \
     qml/pages/PlayerDetailPage.qml \
     qml/pages/NewGameDialog.qml \
