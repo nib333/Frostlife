@@ -6,3 +6,10 @@ Makefile
 documentation.list
 .sfdk/
 .claude/settings.local.json
+
+reference/
+*.bak
+*.orig
+*~
+*.swp
+scratch*
