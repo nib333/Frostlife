@@ -6,7 +6,6 @@ Native Sailfish OS life-counter app for Magic: The Gathering, EDH/Commander-focu
 (Display name is **Frostlife**. The binary/package name stays `harbour-frostlife` — the `harbour-` prefix is required for store submission.)
 
 ## Target device
-- 2026 Jolla Phone (DIT model), Sailfish OS 5.2.
 - SoC: MediaTek Dimensity 7100 → **aarch64** (64-bit ARM). Build target is `aarch64`, NOT the old `armv7hl`.
 - Display: 6.36" FullHD+ AMOLED, 20:9, ~390 ppi. Design for this tall aspect ratio.
 - AMOLED matters here: the counter runs screen-on for a whole game, so a **dark theme** (true-black backgrounds) is a genuine battery win, not just aesthetics.
@@ -32,8 +31,8 @@ sfdk build                                               # cross-compiles to ARM
 sfdk deploy --sdk                                        # or deploy to a connected device
 ```
 - Set the target at **global** scope — session scope doesn't survive across shell invocations.
-- RPMs land in `~/RPMS/SailfishOS-5.1.0.11-aarch64/`. An `sfdk device` IS configured, but the maintainer runs the deploy step.
-- Device SSH is password-only — the agent cannot pull `journalctl` itself; ask the maintainer for logs (`ssh` in, run `sailfish-qml harbour-frostlife` to see QML errors live).
+- RPMs land in `~/RPMS/SailfishOS-5.1.0.11-aarch64/`. The maintainer runs the deploy step.
+- The agent cannot pull `journalctl` itself; ask the maintainer for logs (run `sailfish-qml harbour-frostlife` on the device to see QML errors live).
 - Read compiler/QML errors from `sfdk build` and fix in a loop — **this half of the feedback cycle IS available to you.**
 - The SDK **emulator is x86 (i486) in VirtualBox** and won't match aarch64 exactly. Use it for logic/layout sanity only; **final legibility and battery checks happen on the real phone** (manual — the maintainer does these).
 - Docker build engine pulls from Jolla repos — if run in a sandbox, those domains must be allowlisted, or run the SDK outside the sandbox.
