@@ -3,6 +3,7 @@ import Sailfish.Silica 1.0
 import Nemo.Configuration 1.0
 import Nemo.KeepAlive 1.2
 import "js/gamestate.js" as Game
+import "js/stats.js" as Stats
 import "pages"
 
 /* Root window. Owns the single game object and exposes a tiny API the
@@ -10,6 +11,8 @@ import "pages"
  *     app.game               — current game (plain JS object)
  *     app.rev                — bump-on-change revision; bind to it to refresh
  *     app.act(action)        — apply an action (see gamestate.js)
+ *     app.step(action)       — a ± step: skipped when it would change
+ *                              nothing (− at 0, + at a counter's max)
  *     app.undoAction() / app.redoAction() / app.canUndo / app.canRedo
  *     app.newGame(n, life) / app.reset()
  * All mutations autosave (debounced) to dconf via ConfigurationValue.
@@ -53,6 +56,15 @@ ApplicationWindow {
         Game.applyAction(game, action)
         _sync()
     }
+    // A ± step from a pill or stepper. Lowering a value already at 0,
+    // or raising a custom counter already at its max, would only add an
+    // empty undo step (and a debounced save), so it does nothing.
+    // Returns whether the action was applied.
+    function step(action) {
+        if (!Game.stepAllowed(game, action)) return false
+        act(action)
+        return true
+    }
     function undoAction() { Game.undo(game); _sync() }
     function redoAction() { Game.redo(game); _sync() }
     function reset() { game = Game.resetGame(game); _sync() }
@@ -81,20 +93,11 @@ ApplicationWindow {
         defaultValue: "[]"
     }
     property int statsRev: 0    // bump on store writes; StatsPage binds through it
-    function statsRecords() {
-        var arr
-        try { arr = JSON.parse(statsStore.value || "[]") } catch (e) { return [] }
-        if (!Array.isArray(arr)) return []
-        // drop malformed records so a corrupt entry can't break aggregation
-        return arr.filter(function (r) {
-            return r && Array.isArray(r.players) && typeof r.winner === "string"
-                && typeof r.endedAt === "number"
-        })
-    }
+    // Malformed records are dropped on read, so a corrupt entry can't
+    // break aggregation (see js/stats.js, tested under node).
+    function statsRecords() { return Stats.parseRecords(statsStore.value) }
     function endGame(winnerIndex) {
-        var arr = statsRecords()
-        arr.push(Game.summarizeGame(game, winnerIndex))
-        if (arr.length > 200) arr = arr.slice(arr.length - 200)
+        var arr = Stats.appendRecord(statsRecords(), Game.summarizeGame(game, winnerIndex))
         statsStore.value = JSON.stringify(arr)
         statsRev++
         reset()   // fresh game, same players/names

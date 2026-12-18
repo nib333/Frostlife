@@ -3,8 +3,9 @@ import Sailfish.Silica 1.0
 
 /* Interactive pill on the player panel: −/+ tap zones around a glyph
  * (or custom-counter name) and the value. Hidden while the value is 0.
- * `action` is the app.act() payload without `delta`; the tap zones
- * merge it in. Callers must bind `value`/`label` through app.rev.
+ * `action` is the app.step() payload without `delta`; the tap zones
+ * merge it in (a − at 0, or a + at a counter's max, does nothing and
+ * adds no undo step). Callers must bind `value`/`label` through app.rev.
  */
 Rectangle {
     id: pill
@@ -50,7 +51,7 @@ Rectangle {
     function bump(d) {
         var a = { delta: d }
         for (var k in action) a[k] = action[k]
-        app.act(a)
+        app.step(a)
     }
     Row {
         id: prow

@@ -360,9 +360,9 @@ ok(g.log[g.log.length - 1].text.indexOf("undo: " + g.players[0].name) === 0,
    "second undo picks the previous action's text");
 
 g = G.createGame(2, 40);
-G.applyAction(g, { type: "blessing", player: 0, value: true });
+G.applyAction(g, { type: "partners", player: 0, value: true });
 G.undo(g);
-ok(g.log[g.log.length - 1].text === "undo: blessing",
+ok(g.log[g.log.length - 1].text === "undo: partners",
    "non-logging action falls back to its type");
 
 g = G.createGame(2, 40);
@@ -621,6 +621,160 @@ ok(G.nameKey("  MASA  ") === "masa", "key is the trimmed lowercase form");
 ok(G.nameKey(null) === "" && G.nameKey(undefined) === "", "non-strings normalize to empty");
 ok(G.nameKey("Åsa") === G.nameKey("åsa"), "unicode case folding");
 ok(G.nameKey("Player 1") !== G.nameKey("Player 2"), "distinct names stay distinct");
+
+/* ---- optional counters: rad, and cmdTaxPartner on older saves ---- */
+section("optional counters");
+g = G.createGame(3, 40);
+ok(!("rad" in g.players[0].counters), "a new game has no rad field");
+ok(G.serialize(g).indexOf("rad") < 0, "an untouched game serializes without rad");
+ok(G.counterOf(g.players[0], "rad") === 0, "missing rad reads as 0");
+G.applyAction(g, { type: "counter", player: 0, counter: "rad", delta: 3 });
+ok(g.players[0].counters.rad === 3, "rad +3 writes the field");
+ok(g.log[g.log.length - 1].text === "Player 1 rad → 3", "rad change is logged");
+G.applyAction(g, { type: "counter", player: 0, counter: "rad", delta: -9 });
+ok(g.players[0].counters.rad === 0, "rad stops at 0");
+G.undo(g); G.undo(g);
+ok(!("rad" in g.players[0].counters), "undo past the first rad change removes the field again");
+delete g.players[1].counters.cmdTaxPartner;
+ok(G.counterOf(g.players[1], "cmdTaxPartner") === 0, "missing cmdTaxPartner reads as 0");
+G.applyAction(g, { type: "counter", player: 1, counter: "cmdTaxPartner", delta: 1 });
+ok(g.players[1].counters.cmdTaxPartner === 1, "cmdTaxPartner works on a save that lacks it");
+let histLen = g.history.length;
+threw = false;
+try { G.applyAction(g, { type: "counter", player: 0, counter: "storm", delta: 1 }); }
+catch (e) { threw = true; }
+ok(threw && g.history.length === histLen, "other unknown counters still throw, no snapshot");
+ok(G.counterOf({ counters: { poison: "x" } }, "poison") === 0, "a non-number reads as 0");
+
+/* ---- city's blessing is logged ---- */
+section("blessing history");
+g = G.createGame(2, 40);
+G.applyAction(g, { type: "blessing", player: 1, value: true });
+ok(g.log[g.log.length - 1].text === "Player 2 has the city's blessing", "gaining it is logged");
+G.applyAction(g, { type: "blessing", player: 1, value: false });
+ok(g.log[g.log.length - 1].text === "Player 2 loses the city's blessing", "losing it is logged");
+G.undo(g);
+ok(g.log[g.log.length - 1].text === "undo: Player 2 loses the city's blessing",
+   "undo names the blessing change");
+ok(g.players[1].cityBlessing === true, "undo restores it");
+
+/* ---- custom counter max (Speed and Ring: 4) ---- */
+section("custom counter max");
+g = G.createGame(2, 40);
+G.applyAction(g, { type: "addCustomCounter", player: 0, name: "Speed", max: 4 });
+G.applyAction(g, { type: "addCustomCounter", player: 0, name: "Charge" });
+ok(g.players[0].customCounters[0].max === 4, "max is stored");
+ok(!("max" in g.players[0].customCounters[1]), "no max unless given");
+G.applyAction(g, { type: "customCounter", player: 0, index: 0, delta: 9 });
+ok(g.players[0].customCounters[0].value === 4, "value clamps at max");
+G.applyAction(g, { type: "customCounter", player: 0, index: 1, delta: 99 });
+ok(g.players[0].customCounters[1].value === 99, "no max: no limit");
+[0, -1, 2.5, "4", null, NaN, Infinity].forEach(function (bad) {
+    const h = G.createGame(2, 40);
+    G.applyAction(h, { type: "addCustomCounter", player: 0, name: "X", max: bad });
+    ok(!("max" in h.players[0].customCounters[0]), "max " + String(bad) + " is not stored");
+});
+let r = G.resetGame(g);
+ok(r.players[0].customCounters[0].max === 4 && r.players[0].customCounters[0].value === 0,
+   "max survives Reset, value zeroed");
+ok(!("max" in r.players[0].customCounters[1]), "Reset adds no max");
+ng = G.newGameFrom(g, 3, 30);
+ok(ng.players[0].customCounters[0].max === 4 && ng.players[0].customCounters[0].value === 0,
+   "max survives New game, value zeroed");
+let bad = JSON.parse(G.serialize(g));
+bad.players[0].customCounters[0].max = "4";
+bad.players[0].customCounters[1].max = 0;
+bad.history[bad.history.length - 1].players[0].customCounters[0].max = -2;
+let loaded = G.deserialize(JSON.stringify(bad));
+ok(!("max" in loaded.players[0].customCounters[0]) && !("max" in loaded.players[0].customCounters[1]),
+   "a malformed max is dropped on load");
+ok(!("max" in loaded.history[loaded.history.length - 1].players[0].customCounters[0]),
+   "also from undo snapshots");
+let good = G.deserialize(G.serialize(g));
+ok(good.players[0].customCounters[0].max === 4, "a valid max survives loading");
+
+/* ---- stepAllowed: no empty undo steps ---- */
+section("stepAllowed");
+g = G.createGame(3, 40);
+G.applyAction(g, { type: "addCustomCounter", player: 0, name: "Ring", max: 4 });
+G.applyAction(g, { type: "addCustomCounter", player: 0, name: "Free" });
+const S = (a) => G.stepAllowed(g, a);
+ok(!S({ type: "counter", player: 0, counter: "poison", delta: -1 }), "− at 0: no");
+ok(S({ type: "counter", player: 0, counter: "poison", delta: 1 }), "+ at 0: yes");
+ok(!S({ type: "counter", player: 0, counter: "rad", delta: -5 }), "− on a missing rad: no");
+ok(S({ type: "counter", player: 0, counter: "rad", delta: 1 }), "+ on a missing rad: yes");
+ok(!S({ type: "cmdDamage", player: 0, source: 1, slot: 1, delta: -1 }), "− damage at 0: no");
+G.applyAction(g, { type: "cmdDamage", player: 0, source: 1, slot: 1, delta: 2 });
+ok(S({ type: "cmdDamage", player: 0, source: 1, slot: 1, delta: -5 }), "− damage above 0: yes");
+ok(!S({ type: "customCounter", player: 0, index: 0, delta: -1 }), "− custom at 0: no");
+G.applyAction(g, { type: "customCounter", player: 0, index: 0, delta: 4 });
+ok(!S({ type: "customCounter", player: 0, index: 0, delta: 1 }), "+ custom at its max: no");
+ok(S({ type: "customCounter", player: 0, index: 0, delta: -1 }), "− custom at its max: yes");
+G.applyAction(g, { type: "customCounter", player: 0, index: 1, delta: 500 });
+ok(S({ type: "customCounter", player: 0, index: 1, delta: 1 }), "+ custom without max: always");
+ok(S({ type: "life", player: 0, delta: -1 }) && S({ type: "life", player: 0, delta: 1 }),
+   "life has no floor: always");
+
+/* ---- colours ---- */
+section("colours");
+const colours = (game) => G.playerColours(game.players);
+ok(G.COLOURS.map((c) => c.name).join() === "White,Blue,Black,Red,Green,Gold,Grey,Purple,Teal,Pink",
+   "ten colours, the Magic five first");
+ok(G.SEAT_COLOURS.join() === "blue,red,green,gold,purple,white", "seat defaults");
+ok(colours(G.createGame(2, 40)).join() === "blue,red", "2 players: seat colours");
+ok(colours(G.createGame(6, 40)).join() === "blue,red,green,gold,purple,white", "6 players: seat colours");
+g = G.createGame(4, 40);
+g.players[0].colour = "green";
+ok(colours(g).join() === "green,red,white,gold", "a choice comes first; the seat that lost it gets the first free one");
+g.players[1].colour = "#ff0000"; g.players[2].colour = "pink"; g.players[3].colour = "pink";
+ok(colours(g).join() === "green,red,pink,gold", "unknown and doubled choices never give two players one colour");
+["violet", "toString", "constructor", undefined].forEach(function (id) {
+    const h = G.createGame(4, 40);
+    h.players[1].colour = id;
+    ok(colours(h)[1] === "red", "an unknown id (" + String(id) + ") reads as no choice");
+});
+g = G.createGame(4, 40);
+["red", "violet", "#7dbfe5", undefined].forEach(function (c) {
+    let t = false;
+    try { G.applyAction(g, { type: "colour", player: 0, colour: c }); } catch (e) { t = true; }
+    ok(t, "colour " + String(c) + " refused (taken or unknown)");
+});
+ok(!G.canUndo(g), "a refused colour leaves no undo step");
+G.applyAction(g, { type: "colour", player: 0, colour: "teal" });
+ok(g.history.length === 1 && g.log.length === 0, "a colour is one undo step and no history line");
+G.undo(g);
+ok(!("colour" in g.players[0]), "undo removes the choice");
+G.redo(g);
+ok(g.players[0].colour === "teal", "redo brings it back");
+G.applyAction(g, { type: "colour", player: 1, colour: "blue" });
+ok(colours(g).join() === "teal,blue,green,gold", "a freed seat colour can be taken");
+G.applyAction(g, { type: "rename", player: 1, name: "Rowan" });
+ok(G.resetGame(g).players[1].colour === "blue", "the colour survives Reset");
+ng = G.newGameFrom(g, 5, 30);
+ok(ng.players[1].colour === "blue" && ng.players[1].name === "Rowan", "and New game");
+G.shuffleSeats(ng, () => 0);
+let rowan = ng.players.filter((p) => p.name === "Rowan")[0];
+ok(rowan.colour === "blue", "and follows the player through seat shuffling");
+ok(new Set(colours(ng)).size === 5, "still all different after shuffling");
+g = G.createGame(4, 40);
+ok([g, G.resetGame(g), G.newGameFrom(g, 4, 40)].every((x) => G.serialize(x).indexOf("colour") < 0),
+   "no colour field unless chosen, also after Reset and New game");
+g.players[3].colour = "from-the-future";
+let wireC = G.serialize(g);
+ok(G.serialize(G.deserialize(wireC)) === wireC, "an unknown id survives loading unchanged");
+
+/* ---- stray fields from elsewhere are dropped on load ---- */
+section("background field");
+g = G.createGame(2, 40);
+G.applyAction(g, { type: "life", player: 0, delta: -1 });
+G.applyAction(g, { type: "life", player: 0, delta: -1 });
+G.undo(g);
+let withBg = JSON.parse(G.serialize(g));
+withBg.players[0].background = "navy";
+withBg.history[0].players[1].background = "plum";
+withBg.future[0].players[0].background = "navy";
+loaded = G.deserialize(JSON.stringify(withBg));
+ok(G.serialize(loaded).indexOf("background") < 0, "dropped from the game and every snapshot");
 
 console.log("\n=========================");
 console.log(passed + " passed, " + failed + " failed");

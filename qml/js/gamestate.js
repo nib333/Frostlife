@@ -6,14 +6,17 @@
  *
  * Design:
  *  - A game is a plain serializable object (JSON-safe). No classes.
- *  - Every mutation goes through applyAction(game, action) which returns a
- *    NEW game object (immutable-style) and pushes the previous state onto
- *    the undo stack. This gives undo/redo and autosave for free.
+ *  - Every mutation goes through applyAction(game, action), which mutates
+ *    the game in place, returns that same object, and pushes the previous
+ *    state onto the undo stack. This gives undo/redo and autosave for free.
  *  - Commander damage is an N×N×2 structure:
  *        game.players[r].cmdDamage[sourceIndex][commanderSlot]
  *    (slot 1 exists only when the source player has partners enabled).
  *  - Commander damage optionally also deducts life (MTG rules: it does),
  *    controlled by game.settings.cmdDamageAffectsLife.
+ *  - ES5 only: the Qt 5.6 JS engine has no let/const, arrow functions,
+ *    for..of, includes/find, Number.isInteger and so on
+ *    (tests/test_es5.js checks every file in qml/js/).
  */
 
 var SCHEMA_VERSION = 1;
@@ -29,6 +32,55 @@ var LETHAL_CMD_DAMAGE = 21;
 var MAX_UNDO = 50;
 var MAX_CUSTOM_COUNTERS = 8;
 var MAX_CUSTOM_STATUSES = 4;
+// Counters a save may lack: they read as 0 and are written on first
+// change, so games that never touch them serialize exactly as before.
+// rad is new; cmdTaxPartner is in every new game, but a save may lack it.
+var OPTIONAL_COUNTERS = ["rad", "cmdTaxPartner"];
+
+/* ---------- player colours ----------
+ * A player's colour is one optional field, `colour`: a palette id,
+ * absent until the player chooses. Only ids live in the engine and in
+ * saves; the shades are in palette.js, so they can be tuned without
+ * touching any save. An id this version doesn't know reads as no choice. */
+var COLOURS = [                  // picker order: the five Magic colours first
+    { id: "white", name: "White" },
+    { id: "blue", name: "Blue" },
+    { id: "black", name: "Black" },
+    { id: "red", name: "Red" },
+    { id: "green", name: "Green" },
+    { id: "gold", name: "Gold" },
+    { id: "grey", name: "Grey" },
+    { id: "purple", name: "Purple" },
+    { id: "teal", name: "Teal" },
+    { id: "pink", name: "Pink" }
+];
+// the colours of seats 1-6 for a player who hasn't chosen
+var SEAT_COLOURS = ["blue", "red", "green", "gold", "purple", "white"];
+
+function isColour(id) {
+    for (var i = 0; i < COLOURS.length; i++)
+        if (COLOURS[i].id === id) return true;
+    return false;
+}
+
+/* The colour id of every player, all different: first the players who
+ * chose one (if a save has the same choice twice, the first keeps it),
+ * then the seat colours that are left, then the first free colour. */
+function playerColours(players) {
+    var out = players.map(function () { return null; });
+    function claim(i, id) {
+        if (isColour(id) && out.indexOf(id) < 0) out[i] = id;
+    }
+    var i, c;
+    for (i = 0; i < players.length; i++) claim(i, players[i].colour);
+    for (i = 0; i < players.length; i++) if (!out[i]) claim(i, SEAT_COLOURS[i]);
+    for (i = 0; i < players.length; i++) {
+        if (out[i]) continue;
+        for (c = 0; c < COLOURS.length; c++)
+            if (out.indexOf(COLOURS[c].id) < 0) { out[i] = COLOURS[c].id; break; }
+    }
+    return out;
+}
 
 /* ---------- construction ---------- */
 
@@ -49,7 +101,7 @@ function createPlayer(index, startingLife, playerCount) {
         },
         partners: false,             // this player's commander is a partner pair
         commanderNames: ["", ""],    // optional display names for commander / partner
-        customCounters: [],          // user-defined: [{ name, value }], max 8
+        customCounters: [],          // user-defined: [{ name, value, max? }], max 8
         customStatuses: [],          // user-defined: [{ name, on }], max 4
         monarch: false,
         initiative: false,
@@ -101,6 +153,18 @@ function restoreSnapshot(game, snap) {
     game.players = clone(snap.players);
 }
 
+/* A built-in counter's value; a missing optional counter (rad, or
+ * cmdTaxPartner on an old save) reads as 0. */
+function counterOf(player, key) {
+    var v = player.counters[key];
+    return typeof v === "number" ? v : 0;
+}
+
+/* ES5 stand-in for Number.isInteger. */
+function isWhole(n) {
+    return typeof n === "number" && isFinite(n) && Math.floor(n) === n;
+}
+
 /* Display label for a source player's commander in slot 0|1.
  * Named commander -> its name; unnamed partner pair -> "Name · A"/"Name · B";
  * unnamed single commander -> just the player's name. */
@@ -143,16 +207,21 @@ function pushLog(game, text) {
  *   monarch     { player }                          exclusive across players
  *   initiative  { player }                          exclusive across players
  *   blessing    { player, value }
+ *   colour      { player, colour }       palette id no other player has
  *   partners    { player, value }
  *   rename      { player, name }
  *   nameCommander { player, slot, name }   slot 0|1
  *   addCustomStatus     { player, name }
  *   customStatus        { player, index }        toggle
  *   removeCustomStatus  { player, index }
- *   addCustomCounter    { player, name }
+ *   addCustomCounter    { player, name, max? }   max: the highest value (Speed and Ring: 4)
  *   customCounter       { player, index, delta }
  *   removeCustomCounter { player, index }
  *   setLife     { player, value }
+ *
+ * Every decrease stops at 0 (counters, commander damage, custom
+ * counters); life is not clamped. Commander damage moves life only by
+ * the damage actually added or removed.
  */
 
 function applyAction(game, action) {
@@ -183,11 +252,11 @@ function applyAction(game, action) {
 
     case "counter":
         pl = game.players[action.player];
-        if (!(action.counter in pl.counters)) {
+        if (!(action.counter in pl.counters) && OPTIONAL_COUNTERS.indexOf(action.counter) < 0) {
             game.history.pop();   // failed action must leave no snapshot
             throw new Error("unknown counter: " + action.counter);
         }
-        pl.counters[action.counter] = Math.max(0, pl.counters[action.counter] + action.delta);
+        pl.counters[action.counter] = Math.max(0, counterOf(pl, action.counter) + action.delta);
         refreshDeath(game, action.player);
         pushLog(game, pl.name + " " + action.counter + " → " + pl.counters[action.counter]);
         break;
@@ -224,7 +293,9 @@ function applyAction(game, action) {
         break;
 
     case "blessing":
-        game.players[action.player].cityBlessing = !!action.value;
+        pl = game.players[action.player];
+        pl.cityBlessing = !!action.value;
+        pushLog(game, pl.name + (pl.cityBlessing ? " has" : " loses") + " the city's blessing");
         break;
 
     case "partners":
@@ -269,7 +340,7 @@ function applyAction(game, action) {
             game.history.pop();   // invalid: no snapshot
             throw new Error(!name ? "empty counter name" : "too many custom counters");
         }
-        pl.customCounters.push({ name: name, value: 0 });
+        pl.customCounters.push(withMax({ name: name, value: 0 }, action.max));
         pushLog(game, pl.name + " added counter \"" + name + "\"");
         break;
 
@@ -281,6 +352,7 @@ function applyAction(game, action) {
             throw new Error("no custom counter at index " + action.index);
         }
         cc.value = Math.max(0, cc.value + action.delta);
+        if (cc.max) cc.value = Math.min(cc.max, cc.value);
         pushLog(game, pl.name + " " + cc.name + " \u2192 " + cc.value);
         break;
 
@@ -298,6 +370,15 @@ function applyAction(game, action) {
         pl = game.players[action.player];
         name = String(action.name || "").slice(0, 24);
         pl.commanderNames[action.slot || 0] = name;
+        break;
+
+    case "colour":
+        if (!isColour(action.colour) || playerColours(game.players)
+                .some(function (c, i) { return c === action.colour && i !== action.player; })) {
+            game.history.pop();
+            throw new Error("colour not available: " + action.colour);
+        }
+        game.players[action.player].colour = action.colour;
         break;
 
     case "rename":
@@ -318,6 +399,37 @@ function applyAction(game, action) {
     var lastLogNow = game.log[game.log.length - 1];
     snap.text = (lastLogNow && lastLogNow !== lastLogBefore) ? lastLogNow.text : action.type;
     return game;
+}
+
+/* The value a ± step would change, or null for actions that have no
+ * floor at 0 (life). */
+function stepValue(game, action) {
+    var pl = game.players[action.player];
+    switch (action.type) {
+    case "counter":
+        return counterOf(pl, action.counter);
+    case "cmdDamage":
+        return pl.cmdDamage[action.source][action.slot || 0];
+    case "customCounter":
+        return pl.customCounters[action.index] ? pl.customCounters[action.index].value : null;
+    default:
+        return null;
+    }
+}
+
+/* Would this ± step change anything? Lowering a value that is already
+ * 0, or raising a custom counter already at its max, would only add an
+ * empty undo step (and holding − on an empty value would soon push out
+ * all the real ones). The app root's step() skips those. */
+function stepAllowed(game, action) {
+    var v = stepValue(game, action);
+    if (v === null) return true;
+    if (action.delta < 0 && v === 0) return false;
+    if (action.delta > 0 && action.type === "customCounter") {
+        var cc = game.players[action.player].customCounters[action.index];
+        if (cc && cc.max && v >= cc.max) return false;
+    }
+    return true;
 }
 
 /* Toggling autoDeath is retroactive: ON recomputes death for every player
@@ -362,13 +474,27 @@ function redo(game) {
 
 /* ---------- reset / serialization ---------- */
 
+/* A custom counter may have a highest value (`max`, a whole number of
+ * at least 1); one without goes up without limit. */
+function withMax(counter, max) {
+    if (isWhole(max) && max >= 1) counter.max = max;
+    return counter;
+}
+function zeroCounter(c) { return withMax({ name: c.name, value: 0 }, c.max); }
+
+/* Colour is optional: copied only where the player has chosen, so
+ * games that never use it serialize exactly as before. */
+function copyLook(from, to) {
+    if (from.colour !== undefined) to.colour = from.colour;
+}
+
 function resetGame(game, startingLife) {
     var n = game.players.length;
     var names = game.players.map(function (p) { return p.name; });
     var partners = game.players.map(function (p) { return p.partners; });
     var cmdNames = game.players.map(function (p) { return clone(p.commanderNames); });
     var customs = game.players.map(function (p) {
-        return p.customCounters.map(function (c) { return { name: c.name, value: 0 }; });
+        return p.customCounters.map(zeroCounter);
     });
     var statuses = game.players.map(function (p) {
         return p.customStatuses.map(function (c) { return { name: c.name, on: false }; });
@@ -380,6 +506,7 @@ function resetGame(game, startingLife) {
         fresh.players[i].commanderNames = cmdNames[i];
         fresh.players[i].customCounters = customs[i];
         fresh.players[i].customStatuses = statuses[i];
+        copyLook(game.players[i], fresh.players[i]);
     }
     fresh.settings = clone(game.settings);
     // Reset is UNDOABLE: the old undo trail carries over, topped with a
@@ -397,7 +524,7 @@ function resetGame(game, startingLife) {
 
 /* New game seeded from an existing one: fresh state, but player
  * identities carry over seat-for-seat (name, partners, commander names,
- * custom counter/status names — values zeroed / switched off, like
+ * colour, custom counter/status names — values zeroed / switched off, like
  * resetGame). Seats beyond the old player count get defaults; shrinking
  * drops the extras. Settings carry over. */
 function newGameFrom(oldGame, playerCount, startingLife) {
@@ -407,15 +534,16 @@ function newGameFrom(oldGame, playerCount, startingLife) {
         dst.name = src.name;
         dst.partners = src.partners;
         dst.commanderNames = clone(src.commanderNames);
-        dst.customCounters = src.customCounters.map(function (c) { return { name: c.name, value: 0 }; });
+        dst.customCounters = src.customCounters.map(zeroCounter);
         dst.customStatuses = src.customStatuses.map(function (c) { return { name: c.name, on: false }; });
+        copyLook(src, dst);
     }
     fresh.settings = clone(oldGame.settings);
     return fresh;
 }
 
 /* Shuffle seating (Fisher-Yates). Whole player objects move — name,
- * partners, commander names, counters — and every player's cmdDamage
+ * partners, commander names, colour, counters — and every player's cmdDamage
  * matrix is reindexed so damage-from-source follows the source player's
  * new seat. `rand` is injectable for deterministic tests: a function
  * returning [0, 1); defaults to Math.random. Not an undoable action —
@@ -508,6 +636,26 @@ function deserialize(json) {
         g.history = g.history.slice(g.history.length - MAX_UNDO);
     if (!Array.isArray(g.future)) g.future = [];
     if (!Array.isArray(g.log)) g.log = [];
+    // Clean-ups that change nothing in a well-formed save, done in the
+    // game and in every undo and redo snapshot, so undo can't bring them
+    // back: a `background` field (never written by this app) is dropped,
+    // and a custom counter's highest value that isn't a whole number
+    // of at least 1 is dropped too.
+    var states = [g].concat(g.history, g.future);
+    for (var t = 0; t < states.length; t++) {
+        var st = states[t];
+        if (!st || !Array.isArray(st.players)) continue;
+        for (var q = 0; q < st.players.length; q++) {
+            var sp = st.players[q];
+            if (!sp) continue;
+            if ("background" in sp) delete sp.background;
+            if (!Array.isArray(sp.customCounters)) continue;
+            for (var c = 0; c < sp.customCounters.length; c++) {
+                var cc = sp.customCounters[c];
+                if (cc && "max" in cc && !(isWhole(cc.max) && cc.max >= 1)) delete cc.max;
+            }
+        }
+    }
     return g;
 }
 
@@ -519,6 +667,13 @@ if (typeof module !== "undefined" && module.exports) {
         MAX_CUSTOM_STATUSES: MAX_CUSTOM_STATUSES,
         LETHAL_CMD_DAMAGE: LETHAL_CMD_DAMAGE,
         MAX_UNDO: MAX_UNDO,
+        OPTIONAL_COUNTERS: OPTIONAL_COUNTERS,
+        COLOURS: COLOURS,
+        SEAT_COLOURS: SEAT_COLOURS,
+        isColour: isColour,
+        playerColours: playerColours,
+        counterOf: counterOf,
+        stepAllowed: stepAllowed,
         createGame: createGame,
         applyAction: applyAction,
         setAutoDeath: setAutoDeath,

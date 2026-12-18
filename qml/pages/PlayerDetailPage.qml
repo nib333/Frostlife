@@ -11,6 +11,10 @@ Page {
     Rectangle { anchors.fill: parent; color: app.canvasColor; z: -1 }
     property int playerIndex: 0
     readonly property var pl: app.rev >= 0 ? app.game.players[playerIndex] : null
+    // Partner tax shows for partners, or while it holds a value. Once it
+    // has held one, it stays until the page is left: if lowering it to 0
+    // hid the row, the next tap would land on the row below.
+    property bool partnerTaxShown: false
 
     SilicaFlickable {
         anchors.fill: parent
@@ -117,9 +121,25 @@ Page {
             }
             StepperRow {
                 width: parent.width
+                label: qsTr("Rad")
+                // rad is optional in saves: missing reads as 0
+                value: app.rev >= 0 && pl ? (pl.counters.rad || 0) : 0
+                action: ({ type: "counter", player: playerIndex, counter: "rad" })
+            }
+            StepperRow {
+                width: parent.width
                 label: qsTr("Commander tax (casts)")
                 value: app.rev >= 0 && pl ? pl.counters.cmdTax : 0
                 action: ({ type: "counter", player: playerIndex, counter: "cmdTax" })
+            }
+            StepperRow {
+                width: parent.width
+                label: qsTr("Partner tax (casts)")
+                // older saves may lack it: missing reads as 0
+                value: app.rev >= 0 && pl ? (pl.counters.cmdTaxPartner || 0) : 0
+                visible: pl ? (pl.partners || value > 0 || page.partnerTaxShown) : false
+                onValueChanged: if (value > 0) page.partnerTaxShown = true
+                action: ({ type: "counter", player: playerIndex, counter: "cmdTaxPartner" })
             }
 
             Repeater {
@@ -144,7 +164,7 @@ Page {
                     id: newCounterField
                     width: parent.width - addBtn.width - Theme.paddingSmall
                     label: qsTr("New counter name")
-                    placeholderText: qsTr("e.g. Charge, Rad, Loyalty")
+                    placeholderText: qsTr("e.g. Speed, Ring, Ticket")
                     EnterKey.onClicked: addBtn.clicked(null)
                 }
                 IconButton {
@@ -211,7 +231,7 @@ Page {
                     id: newStatusField
                     width: parent.width - addStatusBtn.width - Theme.paddingSmall
                     label: qsTr("New status name")
-                    placeholderText: qsTr("e.g. Ring-bearer, Suspected")
+                    placeholderText: qsTr("e.g. a house rule")
                     EnterKey.onClicked: addStatusBtn.clicked(null)
                 }
                 IconButton {

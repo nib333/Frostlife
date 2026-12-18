@@ -102,7 +102,8 @@ Use `Nemo.KeepAlive` → `DisplayBlanking { preventBlanking: true }` during an a
 - CounterSpell (open-source EDH counter) for feature/layout ideas — likely not QML, so port concepts, not code.
 
 ## Current repo status (July 2026, on-device and iterating)
-- Logic engine `qml/js/gamestate.js` is COMPLETE and TESTED: run `node tests/test_gamestate.js` (**175 tests**, must stay green). It has zero QML deps — extend logic there, test under node first, then wire to UI.
+- Logic engine `qml/js/gamestate.js` is COMPLETE and TESTED. Run `node tests/run_all.js` (every `tests/test_*.js`, must stay green). The `qml/js/` modules have zero QML deps — extend logic there, test under node first, then wire to UI. They must be **ES5** (Qt 5.6 V4 engine; `tests/test_es5.js` guards it). A module that imports another uses `.import "x.js" as X`; `tests/lib/qmljs.js` loads such files under node.
+- `tests/fixtures/` holds saves and stats written by the 1.0.1 engine; `tests/test_saves.js` checks they still round-trip byte-identically. Never regenerate them with a newer engine.
 - All QML has been **deployed and visually verified on the real phone** through several screenshot rounds (layout, flip rules, compact mode, History page). The workflow stands: after any UI change, `sfdk build`, then ask the maintainer for device screenshots before iterating further.
 - Persistence = JSON blob in dconf via `Nemo.Configuration` (debounced 1s + flush on background). Fine for this state size; don't add SQL. Undo snapshots carry a `text` label for descriptive undo/redo — added without a schema bump; old saves still load.
 - UI refresh pattern: QML can't observe plain JS objects, so root exposes `app.rev` (increments on every mutation) and panels bind through it. Keep this pattern; don't fight it with deep bindings.

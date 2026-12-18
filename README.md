@@ -75,7 +75,9 @@ Or open `harbour-frostlife.pro` in the Sailfish IDE and hit Deploy.
 ## Logic tests (no SDK needed)
 The whole game engine is plain JS with zero QML dependencies:
 ```sh
-node tests/test_gamestate.js     # 175 tests: cmd damage, undo/redo, persistence, rules, customs, shuffle, stats, robustness, stress
+node tests/run_all.js            # every test file below, with a summary
+node tests/test_gamestate.js     # the engine: cmd damage, undo/redo, persistence, rules, customs, colours, shuffle, stats, stress
+node tests/test_saves.js         # saves and stats written by 1.0.1 load unchanged, byte for byte
 ```
 Any change to `qml/js/gamestate.js` must keep this green.
 

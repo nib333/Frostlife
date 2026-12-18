@@ -1,9 +1,11 @@
 import QtQuick 2.6
 import Sailfish.Silica 1.0
+import "../js/press.js" as Press
 
 /* One player's tile.
  * - Tap left/right half: -1 / +1 life
- * - Press-and-hold left/right: -5 / +5 (repeats while held)
+ * - Press-and-hold left/right: -5 / +5, repeating: the first when the
+ *   hold engages, the second 1 s later, then every 0.45 s (js/press.js)
  * - Tap the name row: opens PlayerDetailPage (counters + commander damage)
  * The panel binds to `app.rev` so it refreshes on any game mutation.
  *
@@ -73,7 +75,8 @@ Rectangle {
             { key: "poison",     glyph: "☠", accent: app.pal.success },
             { key: "energy",     glyph: "⚡", accent: app.pal.warning },
             { key: "experience", glyph: "✧", accent: app.pal.frostBlue },
-            { key: "cmdTax",     glyph: "⛁", accent: app.pal.mutedText }
+            { key: "cmdTax",     glyph: "⛁", accent: app.pal.mutedText },
+            { key: "rad",        glyph: "☢", accent: app.pal.warning }  // optional: older saves lack it
         ]
         for (var i = 0; i < defs.length; i++)
             if (pl.counters[defs[i].key] > 0)
@@ -195,15 +198,24 @@ Rectangle {
                 height: panel.height
                 property int sign: index === 0 ? -1 : 1
 
-                onClicked: app.act({ type: "life", player: playerIndex, delta: sign })
-                onPressAndHold: holdTimer.start()
+                onClicked: app.act({ type: "life", player: playerIndex, delta: sign * Press.TAP_DELTA })
+                // pressAndHold fires after Qt's default 800 ms (Press.HOLD_ENGAGE_MS;
+                // the interval isn't settable before Qt 5.9)
+                onPressAndHold: holdTimer.begin()
                 onReleased: holdTimer.stop()
                 onCanceled: holdTimer.stop()
 
-                Timer {
+                Timer { // one-shot chain: a step, then the next delay
                     id: holdTimer
-                    interval: 350; repeat: true; triggeredOnStart: true
-                    onTriggered: app.act({ type: "life", player: playerIndex, delta: sign * 5 })
+                    property int steps: 0
+                    function fire() {
+                        steps++
+                        app.act({ type: "life", player: playerIndex, delta: sign * Press.HOLD_DELTA })
+                        interval = Press.holdDelay(steps)
+                        restart()
+                    }
+                    function begin() { steps = 0; fire() }
+                    onTriggered: fire()
                 }
 
                 Rectangle { // pressed feedback

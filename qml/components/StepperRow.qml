@@ -3,8 +3,9 @@ import Sailfish.Silica 1.0
 
 /* One label / − / value / + line on the player detail page. Shared by
  * built-in counters, commander damage and custom counters so their
- * alignment is structural. `action` is the app.act() payload without
- * `delta`; the −/+ buttons merge it in. Setting `removeAction` enables
+ * alignment is structural. `action` is the app.step() payload without
+ * `delta`; the −/+ buttons merge it in (a − at 0, or a + at a counter's
+ * max, does nothing and adds no undo step). Setting `removeAction` enables
  * the trailing clear button (otherwise kept invisible so all rows keep
  * identical geometry). Callers must bind `value` through app.rev.
  */
@@ -21,7 +22,7 @@ Row {
     function bump(d) {
         var a = { delta: d }
         for (var k in action) a[k] = action[k]
-        app.act(a)
+        app.step(a)
     }
 
     Label {

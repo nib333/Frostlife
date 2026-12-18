@@ -19,6 +19,11 @@ DISTFILES += \
     qml/pages/ToolsPage.qml \
     qml/cover/CoverPage.qml \
     qml/js/gamestate.js \
+    qml/js/stats.js \
+    qml/js/palette.js \
+    qml/js/seating.js \
+    qml/js/table.js \
+    qml/js/press.js \
     rpm/harbour-frostlife.spec \
     harbour-frostlife.desktop \
     LICENSE
