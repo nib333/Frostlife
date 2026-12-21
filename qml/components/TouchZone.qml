@@ -40,8 +40,14 @@ MultiPointTouchArea {
     maximumTouchPoints: 1
     touchPoints: [ TouchPoint { id: point } ]
 
-    // ends a press without a tap, e.g. when an overlay opens over it
-    function cancel() { if (_handler) _handler.cancel() }
+    // Ends a press without a tap, e.g. when an overlay opens over it
+    // (app.endTouches). The finger may stay down for a while yet: when
+    // it lifts, nothing happens.
+    property bool _dead: false
+    function cancel() {
+        _dead = true
+        if (_handler) _handler.cancel()
+    }
 
     Component { id: timerComponent; Timer {} }
 
@@ -87,14 +93,16 @@ MultiPointTouchArea {
     }
 
     onPressed: {
+        _dead = false
         pressedAt = Date.now()
         if (holds) handler().down()
     }
     onReleased: {
+        if (_dead) return
         var inside = point.x >= 0 && point.x <= width && point.y >= 0 && point.y <= height
         if (holds) handler().up(inside)
         else if (inside) tapped()
     }
-    onCanceled: handler().cancel()
+    onCanceled: cancel()
     onGestureStarted: if (grabDrags) gesture.grab()
 }

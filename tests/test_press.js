@@ -61,6 +61,14 @@ t = press();
 t.h.down(); t.s.advance(1000); t.h.cancel(); t.s.advance(5000);
 same(t.log, ["hold@800"], "cancel (an overlay opened, the flickable stole it) stops the hold");
 t = press();
+t.h.down(); t.s.advance(1000); t.h.cancel(); t.s.advance(300); t.h.up(true);
+same(t.log, ["hold@800"], "and the finger lifting afterwards does nothing");
+t = press();
+t.h.down(); t.s.advance(100); t.h.cancel(); t.s.advance(100); t.h.up(true);
+same(t.log, [], "a cancelled press never taps, however short it was");
+t.h.down(); t.s.advance(100); t.h.up(true);
+same(t.log, ["tap@300"], "the next press is a new one");
+t = press();
 t.h.down(); t.s.advance(500); t.h.down(); t.s.advance(500);
 same(t.log, [], "a new press restarts the engage delay");
 t = press();
@@ -86,5 +94,29 @@ same([1, 2, 3].map((n) => Math.round(P.dieTickDelay(n))), [40, 50, 63], "40, 50,
 ok(!P.rollAcceptsTap(null, 1000), "no closing while it rolls");
 ok(!P.rollAcceptsTap(1000, 1299) && P.rollAcceptsTap(1000, 1300), "taps count from 300 ms after it settles");
 same([1, 6, 9, 16, 19].map(P.needsUnderline), [false, true, true, false, false], "6 and 9 are underlined");
+function bigRoll() {
+    const sch = fakeScheduler(), shown = [];
+    let next = 0;
+    const r = P.createBigRoll(sch, {
+        roll: () => ++next,
+        onFace: (face, last) => shown.push(face + "@" + Math.round(sch.now()) + (last ? " last" : ""))
+    });
+    return { sch, shown, r };
+}
+let b = bigRoll();
+b.r.start();
+same(b.shown, ["1@0"], "a face shows at once: the die is never empty");
+ok(!b.r.acceptsTap(b.sch.now()), "and it can't be closed yet");
+b.sch.advance(449);
+ok(b.shown.length === 6 && !b.r.acceptsTap(b.sch.now()), "it flickers through five more faces, still not closable");
+b.sch.advance(2);
+same(b.shown, ["1@0", "2@40", "3@90", "4@153", "5@231", "6@328", "7@450 last"],
+     "slowing down, and the seventh face after 450 ms is the result");
+ok(b.sch.pending() === 0, "then nothing more happens");
+const settled = b.sch.now() - 1;
+ok(!b.r.acceptsTap(settled + 299) && b.r.acceptsTap(settled + 301), "a tap that starts 300 ms after it settled closes it");
+b = bigRoll();
+b.r.start(); b.sch.advance(100); b.r.cancel(); b.sch.advance(2000);
+ok(b.shown.length === 3 && !b.r.acceptsTap(b.sch.now()), "cancelled mid-roll: no more faces, and no result");
 
 done();

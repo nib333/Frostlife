@@ -2,7 +2,9 @@
  * ink, <name>-black.svg and <name>-white.svg. Every panel's ink is black
  * or white (js/palette.js), so two files per icon cover every panel
  * with no recolouring at runtime. A few more come in each panel colour
- * (ON_ICONS), for controls that are filled with the ink. The icons are 24×24 round-capped
+ * (ON_ICONS), for controls that are filled with the ink, and the cards
+ * and areas that open over the table have their own inks
+ * (OVERLAY_ICONS). The icons are 24×24 round-capped
  * strokes, width 2; the skull ("dead") is the one filled shape, its
  * eyes and nose cut out by the even-odd rule.
  *
@@ -61,10 +63,24 @@ const ON_COLOURS = Object.keys(Palette.SHADES);
 const BAR_ICONS = ["undo", "newgame", "coin", "coin-rim", "d20", "menu"];
 const BAR_INKS = { bar: "#dbe6ed", accent: "#8cc4ea", gold: "#f0d27a" };
 
-function svg(name, ink) {
+// What opens over the table (the menu card, quick New game, End game):
+// tiles' icons in the accent; on an accent-filled button in the dark
+// ink, a little heavier; an eliminated player's skull and the likely
+// winner's crown in their own colours. (Undo and New game in the accent
+// are the bar's.)
+const OVERLAY_INKS = { accent: "#8cc4ea", ink: "#0e161d", warn: "#ff5c38", gold: "#f0d27a" };
+const OVERLAY_ICONS = {
+    accent: ["endgame", "reset", "history", "settings", "tools", "stats", "redo", "cross"],
+    ink: ["cross", "close"],
+    warn: ["dead"],
+    gold: ["monarch"]
+};
+const OVERLAY_STROKES = { ink: 2.6 };
+
+function svg(name, ink, stroke) {
     const paint = FILLED.indexOf(name) >= 0
         ? 'fill="' + ink + '" fill-rule="evenodd" stroke="none"'
-        : 'fill="none" stroke="' + ink + '" stroke-width="' + (STROKES[name] || 2) + '" stroke-linecap="round" stroke-linejoin="round"';
+        : 'fill="none" stroke="' + ink + '" stroke-width="' + (stroke || STROKES[name] || 2) + '" stroke-linecap="round" stroke-linejoin="round"';
     return '<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny" '
         + 'width="24" height="24" viewBox="0 0 24 24">\n'
         + '<path ' + paint + ' d="' + ICONS[name] + '"/>\n</svg>\n';
@@ -78,10 +94,13 @@ function files() {
         for (const ink of Object.keys(BAR_INKS)) out[name + "-" + ink + ".svg"] = svg(name, BAR_INKS[ink]);
     for (const name of ON_ICONS)
         for (const id of ON_COLOURS) out[name + "-on-" + id + ".svg"] = svg(name, Palette.fillOf(id));
+    for (const ink of Object.keys(OVERLAY_ICONS))
+        for (const name of OVERLAY_ICONS[ink])
+            out[name + "-" + ink + ".svg"] = svg(name, OVERLAY_INKS[ink], OVERLAY_STROKES[ink]);
     return out;
 }
 
-module.exports = { ICONS, INKS, BAR_ICONS, BAR_INKS, ON_ICONS, ON_COLOURS, files };
+module.exports = { ICONS, INKS, BAR_ICONS, BAR_INKS, ON_ICONS, ON_COLOURS, OVERLAY_ICONS, OVERLAY_INKS, files };
 
 if (require.main === module) {
     const dir = path.join(__dirname, "..", "qml", "icons");

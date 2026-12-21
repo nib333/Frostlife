@@ -240,6 +240,24 @@ function tableLayout(count, turns, width, height, unit, gap, pad) {
     return { seats: seats, bar: place(rects.bar, { direction: s.bar }) };
 }
 
+/* The same table on a screen whose top `cut` px hold the camera. The
+ * table is laid out below them, and whatever reaches the top of the
+ * table is made that much taller, up to the screen's edge: it keeps its
+ * own content clear of the camera (cutoutEdge). null while the screen
+ * has no size. */
+function tableLayoutCut(count, turns, width, height, unit, gap, pad, cut) {
+    cut = cut || 0;
+    if (!(width > 0) || !(height > cut)) return null;
+    var layout = tableLayout(count, turns, width, height - cut, unit, gap, pad);
+    function lift(r) {
+        if (r.atTop) { r.height += cut; r.touch.height += cut; }
+        else { r.y += cut; r.touch.y += cut; }
+    }
+    layout.seats.forEach(lift);
+    lift(layout.bar);
+    return layout;
+}
+
 /* Which LOCAL edge of a seat's panel lies along the top of the screen,
  * where the camera cutout is: "" none, or "bottom", "left", "right".
  * Turning a panel to face `face` puts its local bottom at that edge;
@@ -264,6 +282,7 @@ if (typeof module !== "undefined" && module.exports) {
         areaRects: areaRects,
         touchRect: touchRect,
         tableLayout: tableLayout,
+        tableLayoutCut: tableLayoutCut,
         cutoutEdge: cutoutEdge
     };
 }

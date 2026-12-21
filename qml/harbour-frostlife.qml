@@ -78,12 +78,21 @@ ApplicationWindow {
     }
 
     // ---- table layout memory: not saved, cleared with every new game
-    // (New game, Reset, End game). The bar shows the last d20 and coin. ----
+    // (New game, Reset, End game). The bar shows the last d20 and coin;
+    // the big die or coin over the table (TableOverlay) reports its
+    // result here once it has settled. Whatever is open over the table
+    // closes when the table is cleared (tableCleared). ----
     property int tableDie: 0          // 0 = no roll yet this game
     property string tableCoin: ""     // "" = no flip yet; "Heads" | "Tails"
-    function _clearTable() { tableDie = 0; tableCoin = ""; tablePanels = ({}); panelRev++ }
-    function rollDie() { tableDie = Table.rollD20() }
-    function flipCoin() { tableCoin = Table.flipCoin() }
+    signal tableCleared()
+    function _clearTable() {
+        tableDie = 0; tableCoin = ""; tablePanels = ({}); panelRev++
+        tableCleared()
+    }
+    function tableRolled(kind, face) {
+        if (kind === "coin") tableCoin = face
+        else tableDie = face
+    }
 
     // What each seat's open panel remembers (js/table.js freshPanel):
     // whether it is open, its view and pages, its +1/−1 switch. Plain
@@ -130,6 +139,14 @@ ApplicationWindow {
         if (down) live.push(zone)
         _zonesDown = live
         tableTouched = live.length > 0
+    }
+    // Ends every press on the table without acting: a hold stops
+    // repeating, and a finger that is still down does nothing when it
+    // lifts. Called when something opens over the table.
+    function endTouches() {
+        var zones = _zonesDown.slice()
+        for (var i = 0; i < zones.length; i++)
+            if (zones[i]) zones[i].cancel()
     }
 
     function cmdLabel(sourceIndex, slot) { return Game.commanderLabel(game.players[sourceIndex], slot) }

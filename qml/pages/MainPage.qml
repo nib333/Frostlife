@@ -8,6 +8,9 @@ import "../components"
  * their edge of the phone, and every panel touches the centre bar
  * (seating.js). A pull on the page opens the pulley menu only when it
  * starts in the bar: everything else on the table takes its own drags.
+ * The bar's coin, d20, New game and Menu open over the table
+ * (TableOverlay); the pulley menu's New game and End game open their
+ * pages, as in the classic layout.
  *
  * Classic: rows of panels. Panels flip 180° iff they are NOT in the
  * bottom row (the full-width panel for odd counts, the last pair for
@@ -45,8 +48,9 @@ Page {
         // Off while a finger is on one of the table's own controls, so
         // only a pull that starts on the bar reaches the pulley menu
         // (see TouchZone). A pull already under way, or an open menu,
-        // is never cut off by someone else touching their panel.
-        interactive: !app.tableTouched || dragging
+        // is never cut off by someone else touching their panel. Nor
+        // does a pull start while something is open over the table.
+        interactive: (!app.tableTouched && !overlay.shown) || dragging
                      || (pullDownMenu !== null && pullDownMenu.active)
 
         PullDownMenu {
@@ -167,7 +171,27 @@ Page {
             cut: Theme.itemSizeExtraSmall
             onDetailRequested: pageStack.push(Qt.resolvedUrl("PlayerDetailPage.qml"),
                                               { playerIndex: playerIndex })
-            onNewGameRequested: pageStack.push(Qt.resolvedUrl("NewGameDialog.qml"))
+            onNewGameRequested: overlay.openNewGame()
+            onRollRequested: overlay.openRoll(kind)
+            onMenuRequested: overlay.openMenu()
         }
     }
+
+    // What opens over the table: the big die and coin, the menu card,
+    // the quick New game and End game. Above the flickable, so nothing
+    // under it is touched and the pulley stays shut meanwhile.
+    TableOverlay {
+        id: overlay
+        anchors.fill: parent
+        gutter: Theme.paddingSmall
+        cut: Theme.itemSizeExtraSmall
+        readonly property var pages: ({ newgame: "NewGameDialog.qml", history: "HistoryPage.qml",
+                                        settings: "SettingsPage.qml", tools: "ToolsPage.qml",
+                                        stats: "StatsPage.qml" })
+        onOpened: if (flick.pullDownMenu && flick.pullDownMenu.active) flick.pullDownMenu.close(true)
+        onPageRequested: pageStack.push(Qt.resolvedUrl(pages[id]))
+    }
+    // The page is portrait only for now. Once it turns with the phone,
+    // this is where what is open hears of it.
+    onOrientationChanged: overlay.turned()
 }

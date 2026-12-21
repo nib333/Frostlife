@@ -149,4 +149,26 @@ const g2 = S.tableLayout(2, 0, 1080, 2400, u, g, pad);
 same(g2.seats.map((s) => S.cutoutEdge(s.face, s.atTop)), ["bottom", ""], "and at the top end seat's strip");
 ok(S.tableLayout(6, 0, 1080, 2400, u, g, pad).bar.atTop && !g4.bar.atTop, "the spine reaches the top, the bar not");
 
+section("the camera's share of the screen");
+const cut = 70;
+let lifted = true, tilesAll = true;
+for (let n = 2; n <= 6; n++) {
+    const plain = S.tableLayout(n, 0, 1080, 2400 - cut, u, g, pad);
+    const L = S.tableLayoutCut(n, 0, 1080, 2400, u, g, pad, cut);
+    const before = plain.seats.concat([plain.bar]), after = L.seats.concat([L.bar]);
+    after.forEach((r, i) => {
+        const p = before[i];
+        const want = p.atTop ? [p.x, p.y, p.width, p.height + cut] : [p.x, p.y + cut, p.width, p.height];
+        if (JSON.stringify([r.x, r.y, r.width, r.height]) !== JSON.stringify(want)) lifted = false;
+        if (r.atTop !== p.atTop || r.face !== p.face) lifted = false;
+    });
+    const area = after.reduce((a, r) => a + r.touch.width * r.touch.height, 0);
+    if (Math.abs(area - 1080 * 2400) > 1e-3) tilesAll = false;
+}
+ok(lifted, "the table sits below the camera, and what reaches the top grows up to the edge");
+ok(tilesAll, "the touch areas still cover the whole screen");
+same(S.tableLayoutCut(4, 0, 1080, 2400, u, g, pad, 0), S.tableLayout(4, 0, 1080, 2400, u, g, pad), "no cut: the plain table");
+ok(S.tableLayoutCut(4, 0, 0, 0, u, g, pad, cut) === null && S.tableLayoutCut(4, 0, 1080, cut, u, g, pad, cut) === null,
+   "nothing while the screen has no size");
+
 done();

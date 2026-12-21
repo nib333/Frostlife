@@ -9,9 +9,12 @@
  *    ±5 is easy to let go of; then they follow at a steady rate. A hold
  *    never also fires the tap, and a tap only counts when the release
  *    lands inside the control it started on.
+ *    A press that is cancelled (something opened over the control) is
+ *    over: lifting the finger later does nothing.
  *  - tap, then tap again to confirm (table End game), with a guard
  *    against double taps.
- *  - the big die and coin: when a tap may close them.
+ *  - the big die and coin: the faces it flickers through, and when a
+ *    tap may close it.
  */
 
 var TAP_DELTA = 1;
@@ -30,7 +33,7 @@ function holdDelay(stepsDone) {
 /* One press lifecycle: down() → up(inside) | cancel().
  * callbacks: onTap(), onHold() (one step each). */
 function createPressHandler(scheduler, callbacks) {
-    var engageTimer = null, repeatTimer = null, held = false, steps = 0;
+    var engageTimer = null, repeatTimer = null, held = false, steps = 0, live = false;
 
     function stopTimers() {
         if (engageTimer !== null) { scheduler.clearTimeout(engageTimer); engageTimer = null; }
@@ -50,6 +53,7 @@ function createPressHandler(scheduler, callbacks) {
         down: function () {
             stopTimers();
             held = false;
+            live = true;
             steps = 0;
             engageTimer = scheduler.setTimeout(function () {
                 engageTimer = null;
@@ -59,14 +63,17 @@ function createPressHandler(scheduler, callbacks) {
         },
         /* inside: the release is still on the control it started on */
         up: function (inside) {
-            var wasHeld = held;
+            var tap = live && !held && inside !== false;
             stopTimers();
             held = false;
-            if (!wasHeld && inside !== false) callbacks.onTap();
+            live = false;
+            if (tap) callbacks.onTap();
         },
+        /* the press is over: no more steps, and no tap when it lifts */
         cancel: function () {
             stopTimers();
             held = false;
+            live = false;
         },
         isHeld: function () { return held; }
     };
@@ -107,6 +114,40 @@ function rollAcceptsTap(settledAt, now) {
     return settledAt !== null && settledAt !== undefined && now - settledAt >= TAP_GUARD_MS;
 }
 
+/* One big roll. roll() gives a face and onFace(face, last) shows it:
+ * one face at once, so the die is never empty, then DIE_TICKS more, and
+ * the last of those is the result.
+ *   start()              begins (again)
+ *   acceptsTap(startedAt) may a tap that started then close it?
+ *   cancel()             stops the flickering; nothing more is shown */
+function createBigRoll(scheduler, opts) {
+    var timer = null, tick = 0, settledAt = null;
+    function stop() {
+        if (timer !== null) { scheduler.clearTimeout(timer); timer = null; }
+    }
+    function next() {
+        timer = scheduler.setTimeout(function () {
+            timer = null;
+            tick++;
+            var last = tick >= DIE_TICKS;
+            if (last) settledAt = scheduler.now();
+            opts.onFace(opts.roll(), last);
+            if (!last) next();
+        }, dieTickDelay(tick + 1));
+    }
+    return {
+        start: function () {
+            stop();
+            tick = 0;
+            settledAt = null;
+            opts.onFace(opts.roll(), false);
+            next();
+        },
+        acceptsTap: function (startedAt) { return rollAcceptsTap(settledAt, startedAt); },
+        cancel: stop
+    };
+}
+
 /* 6 and 9 read as each other from across the table. */
 function needsUnderline(face) { return face === 6 || face === 9; }
 
@@ -125,6 +166,7 @@ if (typeof module !== "undefined" && module.exports) {
         createConfirm: createConfirm,
         dieTickDelay: dieTickDelay,
         rollAcceptsTap: rollAcceptsTap,
+        createBigRoll: createBigRoll,
         needsUnderline: needsUnderline
     };
 }

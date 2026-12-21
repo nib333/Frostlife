@@ -13,25 +13,17 @@ Item {
     property real cut: 0                 // px of camera clearance at the top of the screen
 
     signal detailRequested(int playerIndex)
+    // from the bar: each opens something over the table (TableOverlay)
     signal newGameRequested()
+    signal rollRequested(string kind)
+    signal menuRequested()
 
     readonly property int n: app.rev >= 0 ? app.game.players.length : 2
     readonly property real u: Math.min(width, height) / 390
     readonly property var colours: app.rev >= 0 ? Game.playerColours(app.game.players) : []
     // Whatever reaches the top of the screen is `cut` taller, and keeps
     // that much clear of the camera inside (TableSeat, TableBar).
-    readonly property var layout: {
-        if (width <= 0 || height <= cut) return null
-        var L = Seating.tableLayout(n, 0, width, height - cut, u, gutter, gutter)
-        function lift(r) {
-            r.y += cut
-            r.touch.y += cut
-            if (r.atTop) { r.y -= cut; r.height += cut; r.touch.y -= cut; r.touch.height += cut }
-        }
-        L.seats.forEach(lift)
-        lift(L.bar)
-        return L
-    }
+    readonly property var layout: Seating.tableLayoutCut(n, 0, width, height, u, gutter, gutter, cut)
     // a seat's place; while the count changes, a delegate on its way out
     // may ask past the end
     readonly property var nowhere: ({ x: 0, y: 0, width: 0, height: 0, rotation: 0, face: "bottom",
@@ -73,5 +65,7 @@ Item {
         u: table.u
         topClear: table.layout && table.layout.bar.atTop ? table.cut : 0
         onNewGameRequested: table.newGameRequested()
+        onRollRequested: table.rollRequested(kind)
+        onMenuRequested: table.menuRequested()
     }
 }

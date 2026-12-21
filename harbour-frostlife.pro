@@ -20,6 +20,8 @@ DISTFILES += \
     qml/components/TableSeat.qml \
     qml/components/TableBar.qml \
     qml/components/TableView.qml \
+    qml/components/OverlayTile.qml \
+    qml/components/TableOverlay.qml \
     qml/spike/TableSpikePage.qml \
     qml/spike/SpikeSeat.qml \
     qml/pages/MainPage.qml \
@@ -37,6 +39,7 @@ DISTFILES += \
     qml/js/seating.js \
     qml/js/table.js \
     qml/js/press.js \
+    qml/js/overlay.js \
     rpm/harbour-frostlife.spec \
     harbour-frostlife.desktop \
     LICENSE

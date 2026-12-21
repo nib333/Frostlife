@@ -2,7 +2,8 @@ import QtQuick 2.6
 
 /* The centre bar of the table layout: a row across the phone (2-4
  * players) or the spine along it (5 and 6). Undo, New game, coin, d20
- * and Menu; the last coin and d20 show in gold. The buttons are plain
+ * and Menu; the last coin and d20 show in gold. All but Undo open
+ * something over the table (TableOverlay). The buttons are plain
  * MouseAreas, which a flickable may take a drag from: the bar is the
  * one place where a pull opens the pulley menu. A disabled button takes
  * no touch at all, so a pull can start on it too. */
@@ -12,9 +13,9 @@ Item {
     property string direction: "row"     // "row" | "column"
     property real u: 1
     property real topClear: 0            // camera clearance at the spine's top end
-    property bool menuReady: false       // the menu card comes with the overlays
 
     signal newGameRequested()
+    signal rollRequested(string kind)    // "coin" | "d20"
     signal menuRequested()
 
     readonly property bool across: direction === "row"
@@ -26,13 +27,14 @@ Item {
         model: bar.keys.length
         MouseArea {
             id: button
+            objectName: "bar:" + key
             readonly property string key: bar.keys[index]
             readonly property bool rolled: key === "coin" ? app.tableCoin !== ""
                                          : key === "d20" ? app.tableDie > 0 : false
             readonly property string ink: pressed ? "accent" : rolled ? "gold" : "bar"
             readonly property color inkColour: pressed ? "#8cc4ea" : rolled ? "#f0d27a" : "#dbe6ed"
 
-            enabled: key === "undo" ? app.canUndo : key === "menu" ? bar.menuReady : true
+            enabled: key === "undo" ? app.canUndo : true
             opacity: enabled ? 1 : 0.35
             width: bar.bw
             height: bar.bh
@@ -46,8 +48,7 @@ Item {
             onClicked: {
                 if (key === "undo") app.undoAction()
                 else if (key === "newgame") bar.newGameRequested()
-                else if (key === "coin") app.flipCoin()
-                else if (key === "d20") app.rollDie()
+                else if (key === "coin" || key === "d20") bar.rollRequested(key)
                 else bar.menuRequested()
             }
 
