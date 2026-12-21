@@ -39,8 +39,15 @@ Page {
     }
 
     SilicaFlickable {
+        id: flick
         anchors.fill: parent
         contentHeight: height // no scrolling; panels fill the screen
+        // Off while a finger is on one of the table's own controls, so
+        // only a pull that starts on the bar reaches the pulley menu
+        // (see TouchZone). A pull already under way, or an open menu,
+        // is never cut off by someone else touching their panel.
+        interactive: !app.tableTouched || dragging
+                     || (pullDownMenu !== null && pullDownMenu.active)
 
         PullDownMenu {
             MenuItem { // hidden developer switch only (see app.spikeEnabled)
@@ -160,9 +167,6 @@ Page {
             cut: Theme.itemSizeExtraSmall
             onDetailRequested: pageStack.push(Qt.resolvedUrl("PlayerDetailPage.qml"),
                                               { playerIndex: playerIndex })
-            // the open panel comes next; until then, the detail page
-            onOpenRequested: pageStack.push(Qt.resolvedUrl("PlayerDetailPage.qml"),
-                                            { playerIndex: playerIndex })
             onNewGameRequested: pageStack.push(Qt.resolvedUrl("NewGameDialog.qml"))
         }
     }

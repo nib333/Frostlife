@@ -41,10 +41,13 @@ Page {
 
             SectionHeader { text: qsTr("Table") }
 
+            // The stored value is unchanged: only "classic" means the
+            // classic rows, anything else (older saves hold "rows" or
+            // "around") the table.
             TextSwitch {
-                text: qsTr("Around-the-table layout")
-                description: qsTr("Each player reads their own panel from their seat. Off: the classic rows")
-                checked: app.tableMode
+                text: qsTr("Classic layout")
+                description: qsTr("Rows of panels. Off: the table, where each player reads their own panel from their seat")
+                checked: !app.tableMode
                 automaticCheck: false
                 onClicked: app.seatingLayout = app.tableMode ? "classic" : "around"
             }

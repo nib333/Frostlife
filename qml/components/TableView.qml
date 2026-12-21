@@ -2,8 +2,8 @@ import QtQuick 2.6
 import "../js/gamestate.js" as Game
 import "../js/seating.js" as Seating
 
-/* The table layout, closed panels: every seat (TableSeat) placed by
- * seating.js around the centre bar (TableBar), for 2-6 players. A drag
+/* The table layout: every seat (TableSeat) placed by seating.js
+ * around the centre bar (TableBar), for 2-6 players. A drag
  * that starts on a seat, or in a gutter beside it, belongs to the
  * table; only the bar lets a pull through to the page's pulley menu. */
 Item {
@@ -13,7 +13,6 @@ Item {
     property real cut: 0                 // px of camera clearance at the top of the screen
 
     signal detailRequested(int playerIndex)
-    signal openRequested(int playerIndex)
     signal newGameRequested()
 
     readonly property int n: app.rev >= 0 ? app.game.players.length : 2
@@ -62,7 +61,6 @@ Item {
             cutoutEdge: Seating.cutoutEdge(cell.face, cell.atTop)
             cut: table.cut
             onDetailRequested: table.detailRequested(playerIndex)
-            onOpenRequested: table.openRequested(playerIndex)
         }
     }
     TableBar {

@@ -3,17 +3,19 @@ import "../js/table.js" as Table
 import "../js/palette.js" as Palette
 import "../js/press.js" as Press
 
-/* A closed panel of the table layout. The seat itself is an unrotated
- * cell; the panel inside it is turned toward its player (faceRotation,
+/* A panel of the table layout. The seat itself is an unrotated cell;
+ * the panel inside it is turned toward its player (faceRotation,
  * seating.js), its width and height swapped for side seats, so touches
- * follow the rotation with no coordinate maths. In the panel's own
- * frame, top to bottom:
+ * follow the rotation with no coordinate maths. Closed, in the panel's
+ * own frame, top to bottom:
  *   name line   dot, name and active statuses (+N); a tap opens the
  *               detail page
  *   life        anchored in the band between the name and the strip;
  *               − and + halves cover everything above the strip
  *   strip       the seat-map boxes (damage, own tax), then the counters
- *               (+N); a tap asks for the open panel
+ *               (+N); a tap opens the panel
+ * Open (the app root remembers which seats are), OpenPanel takes the
+ * place of all three, until its tick closes it.
  * Sizes are layout units (u px each), as Table's geometry gives them.
  * The camera clearance (cut px on cutoutEdge) is taken out of the
  * content, never out of the touch areas. */
@@ -28,8 +30,8 @@ Item {
     property real cut: 0
 
     signal detailRequested(int playerIndex)
-    signal openRequested(int playerIndex)
 
+    readonly property bool open: app.panelRev >= 0 && app.panelOf(playerIndex).open
     readonly property bool sideways: faceRotation === 90 || faceRotation === -90
     readonly property var pl: app.rev >= 0 && playerIndex < app.game.players.length
                               ? app.game.players[playerIndex] : null
@@ -145,6 +147,8 @@ Item {
             model: 2
             TouchZone {
                 id: zone
+                objectName: index === 0 ? "lifeMinus" : "lifePlus"
+                visible: !seat.open
                 readonly property int sign: index === 0 ? -1 : 1
                 x: index === 0 ? 0 : panel.width / 2
                 width: panel.width / 2
@@ -171,6 +175,7 @@ Item {
         // ---- life, anchored in its band ----
         Item {
             id: band
+            visible: !seat.open
             x: content.x
             y: content.y + seat.life.top * seat.u
             width: content.width
@@ -211,6 +216,9 @@ Item {
         // ---- the name line: a 44-unit target over the life halves ----
         TouchZone {
             id: nameZone
+            objectName: "name"
+            visible: !seat.open
+            holds: false
             width: Math.max(88 * seat.u, nameRow.width)
             height: 44 * seat.u
             x: content.x + (content.width - width) / 2
@@ -288,11 +296,14 @@ Item {
         // ---- the strip: boxes, then counters ----
         TouchZone {
             id: stripZone
+            objectName: "strip"
+            visible: !seat.open
+            holds: false
             x: content.x + seat.strip.side * seat.u
             width: content.width - 2 * seat.strip.side * seat.u
             height: seat.strip.height * seat.u
             y: content.y + content.height - (seat.strip.bottom + seat.strip.height) * seat.u
-            onTapped: seat.openRequested(seat.playerIndex)
+            onTapped: app.panelDo(seat.playerIndex, "open")
 
             Rectangle {
                 anchors.fill: parent
@@ -371,6 +382,25 @@ Item {
                         font.pixelSize: 14 * seat.u
                         font.weight: Font.DemiBold
                     }
+                }
+            }
+        }
+        // ---- open: everything above gives way to the open panel ----
+        Loader {
+            active: seat.open
+            x: content.x
+            y: content.y
+            width: content.width
+            height: content.height
+            sourceComponent: Component {
+                OpenPanel {
+                    playerIndex: seat.playerIndex
+                    u: seat.u
+                    colours: seat.colours
+                    colourId: seat.colourId
+                    columns: seat.boxColumns
+                    digitEm: seat.digitEm
+                    onDetailRequested: seat.detailRequested(seat.playerIndex)
                 }
             }
         }

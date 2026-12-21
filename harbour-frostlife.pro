@@ -13,6 +13,10 @@ DISTFILES += \
     qml/components/Icon.qml \
     qml/components/RoundedPart.qml \
     qml/components/StripBox.qml \
+    qml/components/OpenBox.qml \
+    qml/components/PanelTile.qml \
+    qml/components/DashedFrame.qml \
+    qml/components/OpenPanel.qml \
     qml/components/TableSeat.qml \
     qml/components/TableBar.qml \
     qml/components/TableView.qml \

@@ -47,6 +47,7 @@ ApplicationWindow {
     }
 
     function _sync() {
+        _notePanels()
         canUndo = Game.canUndo(game)
         canRedo = Game.canRedo(game)
         rev++
@@ -80,9 +81,56 @@ ApplicationWindow {
     // (New game, Reset, End game). The bar shows the last d20 and coin. ----
     property int tableDie: 0          // 0 = no roll yet this game
     property string tableCoin: ""     // "" = no flip yet; "Heads" | "Tails"
-    function _clearTable() { tableDie = 0; tableCoin = "" }
+    function _clearTable() { tableDie = 0; tableCoin = ""; tablePanels = ({}); panelRev++ }
     function rollDie() { tableDie = Table.rollD20() }
     function flipCoin() { tableCoin = Table.flipCoin() }
+
+    // What each seat's open panel remembers (js/table.js freshPanel):
+    // whether it is open, its view and pages, its +1/−1 switch. Plain
+    // JS objects by seat index, so panels bind through panelRev, as
+    // everything in the game binds through rev.
+    property var tablePanels: ({})
+    property int panelRev: 0
+    function panelOf(seat) { return tablePanels[seat] || Table.CLOSED_PANEL }
+    function panelDo(seat, what, arg) {
+        var panel = Table.panelStep(tablePanels[seat] || Table.freshPanel(), what, arg, Date.now())
+        if (panel.open) Table.noteSplits(game, seat, panel)
+        tablePanels[seat] = panel
+        panelRev++
+    }
+    function _notePanels() {
+        for (var seat in tablePanels)
+            if (tablePanels[seat].open && seat < game.players.length)
+                Table.noteSplits(game, Number(seat), tablePanels[seat])
+    }
+    // A press on one of an open panel's controls (Table.controlAction).
+    function panelControl(seat, control, hold) {
+        var todo = Table.controlAction(game, seat, control, panelOf(seat).sign, hold)
+        if (!todo) return false
+        if (todo.step) return step(todo.action)
+        act(todo.action)
+        return true
+    }
+
+    // ---- fingers on the table's own controls (TouchZone) ----
+    // True while any TouchZone is pressed. The main page's Flickable is
+    // switched off for that time: otherwise it watches every finger on
+    // a panel too, and with two fingers down at different heights it
+    // takes one of them for a scroll (that zone never sees the finger
+    // lift) or opens the pulley menu from a panel. Worked out again
+    // from the zones' own state on every change, so it can't drift.
+    property var _zonesDown: []
+    property bool tableTouched: false
+    function zoneTouched(zone, down) {
+        var live = []
+        for (var i = 0; i < _zonesDown.length; i++) {
+            var z = _zonesDown[i]
+            if (z && z !== zone && z.down) live.push(z)
+        }
+        if (down) live.push(zone)
+        _zonesDown = live
+        tableTouched = live.length > 0
+    }
 
     function cmdLabel(sourceIndex, slot) { return Game.commanderLabel(game.players[sourceIndex], slot) }
 

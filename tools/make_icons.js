@@ -1,7 +1,8 @@
 /* Writes the table layout's icons to qml/icons/: one SVG per icon and
  * ink, <name>-black.svg and <name>-white.svg. Every panel's ink is black
  * or white (js/palette.js), so two files per icon cover every panel
- * with no recolouring at runtime. The icons are 24×24 round-capped
+ * with no recolouring at runtime. A few more come in each panel colour
+ * (ON_ICONS), for controls that are filled with the ink. The icons are 24×24 round-capped
  * strokes, width 2; the skull ("dead") is the one filled shape, its
  * eyes and nose cut out by the even-odd rule.
  *
@@ -10,6 +11,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const Palette = require("../qml/js/palette.js");
 
 const ICONS = {
     poison: "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z",
@@ -41,12 +43,20 @@ const ICONS = {
     edit: "M4.5 19.5l1-4.5L16 4.5l3.5 3.5L9 18.5zM13.5 7l3.5 3.5",
     down: "M5 9l7 7 7-7",
     next: "M9 5l7 7-7 7",
+    back: "M15 5l-7 7 7 7",
     "status-off": "M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z",
     "status-on": "M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM8.5 12.2l2.5 2.5 4.5-5",
     menu: "M5 7h14M5 12h14M5 17h14"
 };
 const FILLED = ["dead"];
+// drawn small or as the one mark on a control: a heavier stroke
+const STROKES = { check: 4.4, down: 3, close: 2.6 };
 const INKS = { black: "#000000", white: "#ffffff" };
+// On a control filled with the panel's ink (a tile that is on, the
+// tick) the icon is the panel's own colour: <name>-on-<colour id>.svg
+const ON_ICONS = ["poison", "energy", "experience", "rad", "monarch", "initiative", "blessing",
+                  "custom", "status-on", "close"];
+const ON_COLOURS = Object.keys(Palette.SHADES);
 // the centre bar's icons on the canvas: at rest, pressed, and showing a result
 const BAR_ICONS = ["undo", "newgame", "coin", "coin-rim", "d20", "menu"];
 const BAR_INKS = { bar: "#dbe6ed", accent: "#8cc4ea", gold: "#f0d27a" };
@@ -54,7 +64,7 @@ const BAR_INKS = { bar: "#dbe6ed", accent: "#8cc4ea", gold: "#f0d27a" };
 function svg(name, ink) {
     const paint = FILLED.indexOf(name) >= 0
         ? 'fill="' + ink + '" fill-rule="evenodd" stroke="none"'
-        : 'fill="none" stroke="' + ink + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+        : 'fill="none" stroke="' + ink + '" stroke-width="' + (STROKES[name] || 2) + '" stroke-linecap="round" stroke-linejoin="round"';
     return '<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny" '
         + 'width="24" height="24" viewBox="0 0 24 24">\n'
         + '<path ' + paint + ' d="' + ICONS[name] + '"/>\n</svg>\n';
@@ -66,10 +76,12 @@ function files() {
         for (const ink of Object.keys(INKS)) out[name + "-" + ink + ".svg"] = svg(name, INKS[ink]);
     for (const name of BAR_ICONS)
         for (const ink of Object.keys(BAR_INKS)) out[name + "-" + ink + ".svg"] = svg(name, BAR_INKS[ink]);
+    for (const name of ON_ICONS)
+        for (const id of ON_COLOURS) out[name + "-on-" + id + ".svg"] = svg(name, Palette.fillOf(id));
     return out;
 }
 
-module.exports = { ICONS, INKS, BAR_ICONS, BAR_INKS, files };
+module.exports = { ICONS, INKS, BAR_ICONS, BAR_INKS, ON_ICONS, ON_COLOURS, files };
 
 if (require.main === module) {
     const dir = path.join(__dirname, "..", "qml", "icons");

@@ -10,9 +10,16 @@ import "../js/press.js" as Press
  * quick press released inside, held() when the hold engages and then
  * on every repeat; never both.
  *
- * grabDrags: when the finger moves past the drag threshold, keep it
- * (true) or let an enclosing SilicaFlickable take it (false: the press
- * is cancelled and the flickable scrolls or opens its pulley menu).
+ * A zone tells the root window while a finger is on it
+ * (app.zoneTouched). The main page's Flickable is switched off for that
+ * time, so it can't take the finger for a scroll or its pulley menu:
+ * that is what keeps the pulley to the bar. Do NOT keep a finger with
+ * gesture.grab() instead (grabDrags). It also grabs Qt's mouse, and a
+ * MultiPointTouchArea never gives that back: after one slide on a zone,
+ * the next finger that starts on a MouseArea or on the Flickable is
+ * handed to the zone after its first small move, and a pull from the
+ * bar no longer opens the menu until a plain tap clears the grab.
+ * grabDrags stays only for the device spike page.
  */
 MultiPointTouchArea {
     id: zone
@@ -20,7 +27,13 @@ MultiPointTouchArea {
     signal tapped()
     signal held()
 
-    property bool grabDrags: true
+    property bool grabDrags: false
+    // false for a control that only acts once: a tap on release,
+    // however long the press was
+    property bool holds: true
+    // when the current (or last) press began, ms: a view that has just
+    // changed under the finger can ignore the press that was under way
+    property real pressedAt: 0
     readonly property bool down: point.pressed
 
     minimumTouchPoints: 1
@@ -51,14 +64,37 @@ MultiPointTouchArea {
         }
         _handler = Press.createPressHandler(scheduler, {
             onTap: function () { zone.tapped() },
-            onHold: function () { zone.held() }
+            // a hold never outlives its finger (see onDownChanged)
+            onHold: function () { if (zone.down) zone.held(); else zone.cancel() }
         })
         return _handler
     }
-    Component.onDestruction: cancel()
 
-    onPressed: handler().down()
-    onReleased: handler().up(point.x >= 0 && point.x <= width && point.y >= 0 && point.y <= height)
+    // Qt does not always say that a finger has lifted: with a second
+    // finger inside the same zone, released() never comes, and the hold
+    // would repeat for ever. The touch point's own state is always
+    // right, so a press ends with it at the latest. A normal release
+    // has already been handled by then (onReleased), and this does
+    // nothing.
+    Timer { id: endTimer; interval: 1; onTriggered: if (!zone.down) zone.cancel() }
+    onDownChanged: {
+        app.zoneTouched(zone, down)
+        if (!down) endTimer.restart()
+    }
+    Component.onDestruction: {
+        cancel()
+        if (down) app.zoneTouched(zone, false)
+    }
+
+    onPressed: {
+        pressedAt = Date.now()
+        if (holds) handler().down()
+    }
+    onReleased: {
+        var inside = point.x >= 0 && point.x <= width && point.y >= 0 && point.y <= height
+        if (holds) handler().up(inside)
+        else if (inside) tapped()
+    }
     onCanceled: handler().cancel()
     onGestureStarted: if (grabDrags) gesture.grab()
 }
