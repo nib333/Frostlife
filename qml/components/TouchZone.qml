@@ -93,9 +93,9 @@ MultiPointTouchArea {
     }
 
     onPressed: {
-        _dead = false
         pressedAt = Date.now()
-        if (holds) handler().down()
+        _dead = app.tableQuiet      // the table has just turned: this press does nothing
+        if (holds && !_dead) handler().down()
     }
     onReleased: {
         if (_dead) return

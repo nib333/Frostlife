@@ -8,6 +8,7 @@ Dialog {
     id: dialog
 
     Rectangle { anchors.fill: parent; color: app.canvasColor; z: -1 }
+    allowedOrientations: Orientation.All     // turns with the phone
 
     property int winnerIndex: -1
     canAccept: winnerIndex >= 0
@@ -21,36 +22,43 @@ Dialog {
 
     onAccepted: app.endGame(winnerIndex)
 
-    Column {
-        width: parent.width
+    SilicaFlickable { // on its side the page is short: the list scrolls
+        anchors.fill: parent
+        contentHeight: column.height
 
-        DialogHeader {
-            title: qsTr("Who won?")
-            acceptText: qsTr("End game")
-        }
+        Column {
+            id: column
+            width: parent.width
 
-        Repeater {
-            model: app.rev >= 0 ? app.game.players.length : 0
-            delegate: BackgroundItem {
-                width: parent.width
-                readonly property var pl: app.rev >= 0 ? app.game.players[index] : null
-                highlighted: down || index === dialog.winnerIndex
-                onClicked: dialog.winnerIndex = index
-                Label {
-                    textFormat: Text.PlainText
-                    text: (pl ? pl.name : "")
-                          + (pl && pl.dead ? "  ❄☠" : "")
-                          + (index === dialog.winnerIndex ? "  ♛" : "")
-                    color: index === dialog.winnerIndex ? app.pal.frostBlue
-                                                        : app.pal.primaryText
-                    truncationMode: TruncationMode.Fade
-                    anchors {
-                        verticalCenter: parent.verticalCenter
-                        left: parent.left; leftMargin: Theme.horizontalPageMargin
-                        right: parent.right; rightMargin: Theme.horizontalPageMargin
+            DialogHeader {
+                title: qsTr("Who won?")
+                acceptText: qsTr("End game")
+            }
+
+            Repeater {
+                model: app.rev >= 0 ? app.game.players.length : 0
+                delegate: BackgroundItem {
+                    width: parent.width
+                    readonly property var pl: app.rev >= 0 ? app.game.players[index] : null
+                    highlighted: down || index === dialog.winnerIndex
+                    onClicked: dialog.winnerIndex = index
+                    Label {
+                        textFormat: Text.PlainText
+                        text: (pl ? pl.name : "")
+                              + (pl && pl.dead ? "  ❄☠" : "")
+                              + (index === dialog.winnerIndex ? "  ♛" : "")
+                        color: index === dialog.winnerIndex ? app.pal.frostBlue
+                                                            : app.pal.primaryText
+                        truncationMode: TruncationMode.Fade
+                        anchors {
+                            verticalCenter: parent.verticalCenter
+                            left: parent.left; leftMargin: Theme.horizontalPageMargin
+                            right: parent.right; rightMargin: Theme.horizontalPageMargin
+                        }
                     }
                 }
             }
         }
+        VerticalScrollDecorator {}
     }
 }

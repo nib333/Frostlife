@@ -14,6 +14,7 @@ Page {
     id: page
 
     Rectangle { anchors.fill: parent; color: app.canvasColor; z: -1 }
+    allowedOrientations: Orientation.All     // turns with the phone
 
     property string d6Result: ""
     property string d20Result: ""
@@ -85,7 +86,9 @@ Page {
 
     SilicaFlickable {
         anchors.fill: parent
-        contentHeight: height
+        // The rows fill the page with the phone upright. On its side
+        // the page is shorter than they are, and scrolls.
+        contentHeight: Math.max(height, header.height + col.height + Theme.paddingLarge * 2)
 
         PageHeader { id: header; title: qsTr("Tools") }
 

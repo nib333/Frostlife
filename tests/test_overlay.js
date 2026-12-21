@@ -14,9 +14,8 @@ const W = 390, H = 2400 / (1080 / 390);
 section("the big die and coin");
 const edgesOf = (n) => O.rollLayout(n, "d20", W, H).faces.map((f) => f.edge);
 same([2, 3, 4, 5, 6].map(edgesOf),
-     [["top", "bottom"], ["left", "right", "bottom"], ["left", "right"],
-      ["left", "right", "bottom"], ["left", "right"]],
-     "one face for every edge where someone sits, and no other");
+     [["top", "bottom"], ["left", "right"], ["left", "right"], ["left", "right"], ["left", "right"]],
+     "two faces: one for each long side, also at 3 and 5 players; with two players one for each end");
 let turned = true;
 for (let n = 2; n <= 6; n++)
     for (const f of O.rollLayout(n, "coin", W, H).faces)
@@ -32,26 +31,9 @@ same(d4.faces.map((f) => [f.cx, f.cy].map(Math.round)), [[86, 180], [226, 180]],
 const d2 = O.rollLayout(2, "d20", W, H);
 ok(near(d2.faces[0].cx, 156) && d2.faces[0].cy < d2.h / 2 && d2.faces[1].cy > d2.h / 2
    && near(d2.faces[0].cy + d2.faces[1].cy, d2.h), "two ends: one above the other, mirrored");
-const d3 = O.rollLayout(3, "coin", W, H);
-const face = (L, edge) => L.faces.filter((f) => f.edge === edge)[0];
-ok(face(d3, "left").cy < d3.h / 2 && face(d3, "right").cy < d3.h / 2 && face(d3, "bottom").cy > d3.h / 2
-   && near(face(d3, "bottom").cx, d3.w / 2), "three edges: the sides share the far half, the end has the near one");
-// the outer corner of a side face, taking a digit as 0.6 of the font
-// size wide and 0.72 high, and "Tails" as 2.4 font sizes long
-function sideCorner(L, long) {
-    const f = face(L, "left");
-    return { x: f.cx - 0.36 * L.font, y: f.cy - long * L.font / 2 };
-}
-let hexOk = true, rimOk = true;
-for (const n of [3, 5]) {
-    const die = O.rollLayout(n, "d20", W, H), c = sideCorner(die, 1.2);
-    if (c.y < die.h / 4 * (1 - c.x / (die.w / 2))) hexOk = false;          // above the slanted edge
-    const coin = O.rollLayout(n, "coin", W, H), k = sideCorner(coin, 2.4), r = coin.w / 2;
-    if (Math.pow(k.x - r, 2) + Math.pow(k.y - r, 2) > r * r) rimOk = false;
-    if (k.y + 2.4 * coin.font > face(coin, "bottom").cy - 0.5 * coin.font) rimOk = false;   // clear of the bottom face
-}
-ok(hexOk, "three faces: a side's \"20\" stays inside the hexagon");
-ok(rimOk, "and a side's \"Tails\" inside the coin, clear of the bottom face");
+for (const kind of ["d20", "coin"])
+    same([3, 5, 6].map((n) => O.rollLayout(n, kind, W, H)), [4, 4, 4].map((n) => O.rollLayout(n, kind, W, H)),
+         "the " + kind + " at 3, 5 and 6 players is the one at 4: same size, faces and font");
 let insideAll = true;
 for (let n = 2; n <= 6; n++)
     for (const kind of ["d20", "coin"]) {
@@ -59,9 +41,23 @@ for (let n = 2; n <= 6; n++)
         for (const f of L.faces) if (f.cx <= 0 || f.cx >= L.w || f.cy <= 0 || f.cy >= L.h) insideAll = false;
     }
 ok(insideAll, "every face is centred inside the shape");
-ok(near(d4.font, 312 * 0.36) && near(O.rollLayout(4, "coin", W, H).font, 312 * 0.2)
-   && near(O.rollLayout(5, "d20", W, H).font, 312 * 0.26) && near(d3.font, 312 * 0.16),
-   "numbers are larger than words, and both smaller with three faces");
+ok(near(d4.font, 312 * 0.36) && near(O.rollLayout(4, "coin", W, H).font, 312 * 0.2),
+   "numbers are larger than words");
+
+section("the upright cards and the camera");
+same(O.cardRoom(390, 844, "top", 28), { width: 390, height: 816, dx: 0, dy: 14 },
+     "the phone upright: the card's room starts below the camera");
+same(O.cardRoom(844, 390, "left", 28), { width: 816, height: 390, dx: 14, dy: 0 },
+     "on its side: the camera is at one end of the page");
+same(O.cardRoom(844, 390, "right", 28), { width: 816, height: 390, dx: -14, dy: 0 }, "or at the other");
+same(O.cardRoom(390, 844, "bottom", 28), { width: 390, height: 816, dx: 0, dy: -14 }, "upside down: below the card");
+same(O.cardRoom(390, 844, "top", 0), { width: 390, height: 844, dx: 0, dy: 0 }, "no camera: the whole page");
+const side = O.cardRoom(844, 390, "left", 28);
+ok(O.menuLayout(9, side.width, side.height).height <= side.height - 2 * O.CARD_MARGIN
+   && O.menuLayout(8, side.width, side.height).tileH === O.MENU.row,
+   "the menu card fits a page on its side, with Redo too, and three rows keep their full height");
+ok(O.quickLayout(6, side.width).height <= side.height - 2 * O.CARD_MARGIN && O.quickLayout(6, side.width).width === 480,
+   "so does the quick New game for six");
 
 section("the menu card");
 let g = G.createGame(4, 40);

@@ -9,6 +9,7 @@ Page {
     id: page
 
     Rectangle { anchors.fill: parent; color: app.canvasColor; z: -1 }
+    allowedOrientations: Orientation.All     // turns with the phone
     property int playerIndex: 0
     readonly property var pl: app.rev >= 0 ? app.game.players[playerIndex] : null
     // Partner tax shows for partners, or while it holds a value. Once it

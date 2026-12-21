@@ -1,6 +1,7 @@
 import QtQuick 2.6
 import Sailfish.Silica 1.0
 import "../components"
+import "../js/seating.js" as Seating
 
 /* The main page shows one of two layouts (Settings › Table):
  *
@@ -12,7 +13,15 @@ import "../components"
  * (TableOverlay); the pulley menu's New game and End game open their
  * pages, as in the classic layout.
  *
- * Classic: rows of panels. Panels flip 180° iff they are NOT in the
+ * The table turns with the phone. The page follows the device as any
+ * Silica page does, and the table is drawn turned back on it by as
+ * much, so every seat stays at its own edge of the phone: nobody's
+ * panel moves, and the camera stays at the table's top. What is for
+ * whoever holds the phone follows the page: the pulley menu, the bar's
+ * buttons, the cards. At the turn every press ends, a pull on the menu
+ * too, and for 300 ms none begins.
+ *
+ * Classic: rows of panels, with the phone upright only. Panels flip 180° iff they are NOT in the
  * bottom row (the full-width panel for odd counts, the last pair for
  * even), so everyone across the table reads right-side-up:
  *   2p: stacked, top flipped          3p: pair flipped + full-width bottom
@@ -23,7 +32,18 @@ Page {
     id: page
 
     Rectangle { anchors.fill: parent; color: app.canvasColor; z: -1 }
-    allowedOrientations: Orientation.Portrait
+    allowedOrientations: app.tableMode ? Orientation.All : Orientation.Portrait
+    // The table is the whole screen, the camera's part too, whichever
+    // way the page lies: it keeps clear of the camera by itself.
+    cutoutMode: CutoutMode.FullScreen
+
+    // quarter turns the table is drawn turned back on the page
+    readonly property int turns: app.tableMode ? Seating.turnsOf(rotation) : 0
+    onTurnsChanged: {
+        app.tableTurned()
+        if (flick.pullDownMenu && flick.pullDownMenu.active) flick.pullDownMenu.close(true)
+        overlay.turned()
+    }
 
     readonly property int n: app.rev >= 0 ? app.game.players.length : 2
     readonly property int gutter: Theme.paddingSmall
@@ -50,8 +70,20 @@ Page {
         // (see TouchZone). A pull already under way, or an open menu,
         // is never cut off by someone else touching their panel. Nor
         // does a pull start while something is open over the table.
-        interactive: (!app.tableTouched && !overlay.shown) || dragging
-                     || (pullDownMenu !== null && pullDownMenu.active)
+        readonly property bool pullable: (!app.tableTouched && !overlay.shown) || dragging
+                                         || (pullDownMenu !== null && pullDownMenu.active)
+        interactive: pullable
+        // When the table turns, a pull under way ends, and none begins
+        // in the quiet moment after. Switched off by hand, not in the
+        // binding above: ending the pull changes `dragging`, which the
+        // binding reads (a binding loop).
+        Connections {
+            target: app
+            onTableQuietChanged: {
+                if (app.tableQuiet) flick.interactive = false
+                else flick.interactive = Qt.binding(function () { return flick.pullable })
+            }
+        }
 
         PullDownMenu {
             MenuItem { // hidden developer switch only (see app.spikeEnabled)
@@ -166,14 +198,21 @@ Page {
 
     Component {
         id: tableComponent
-        TableView {
-            gutter: Theme.paddingSmall
-            cut: Theme.itemSizeExtraSmall
-            onDetailRequested: pageStack.push(Qt.resolvedUrl("PlayerDetailPage.qml"),
-                                              { playerIndex: playerIndex })
-            onNewGameRequested: overlay.openNewGame()
-            onRollRequested: overlay.openRoll(kind)
-            onMenuRequested: overlay.openMenu()
+        Item {
+            TableView { // always the upright table, turned back on a turned page
+                anchors.centerIn: parent
+                width: Math.min(parent.width, parent.height)
+                height: Math.max(parent.width, parent.height)
+                rotation: -90 * page.turns
+                turns: page.turns
+                gutter: Theme.paddingSmall
+                cut: Theme.itemSizeExtraSmall
+                onDetailRequested: pageStack.push(Qt.resolvedUrl("PlayerDetailPage.qml"),
+                                                  { playerIndex: playerIndex })
+                onNewGameRequested: overlay.openNewGame()
+                onRollRequested: overlay.openRoll(kind)
+                onMenuRequested: overlay.openMenu()
+            }
         }
     }
 
@@ -185,13 +224,11 @@ Page {
         anchors.fill: parent
         gutter: Theme.paddingSmall
         cut: Theme.itemSizeExtraSmall
+        turns: page.turns
         readonly property var pages: ({ newgame: "NewGameDialog.qml", history: "HistoryPage.qml",
                                         settings: "SettingsPage.qml", tools: "ToolsPage.qml",
                                         stats: "StatsPage.qml" })
         onOpened: if (flick.pullDownMenu && flick.pullDownMenu.active) flick.pullDownMenu.close(true)
         onPageRequested: pageStack.push(Qt.resolvedUrl(pages[id]))
     }
-    // The page is portrait only for now. Once it turns with the phone,
-    // this is where what is open hears of it.
-    onOrientationChanged: overlay.turned()
 }

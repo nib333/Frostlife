@@ -5,6 +5,7 @@ import Nemo.KeepAlive 1.2
 import "js/gamestate.js" as Game
 import "js/stats.js" as Stats
 import "js/table.js" as Table
+import "js/press.js" as Press
 import "pages"
 
 /* Root window. Owns the single game object and exposes a tiny API the
@@ -148,6 +149,16 @@ ApplicationWindow {
         for (var i = 0; i < zones.length; i++)
             if (zones[i]) zones[i].cancel()
     }
+    // The table has just turned with the phone (MainPage): every press
+    // ends as above, and for a moment no new one begins. What was under
+    // a finger may be something else now.
+    property bool tableQuiet: false
+    Timer { id: quietTimer; interval: Press.TAP_GUARD_MS; onTriggered: app.tableQuiet = false }
+    function tableTurned() {
+        tableQuiet = true
+        quietTimer.restart()
+        endTouches()
+    }
 
     function cmdLabel(sourceIndex, slot) { return Game.commanderLabel(game.players[sourceIndex], slot) }
 
@@ -257,7 +268,8 @@ ApplicationWindow {
 
     initialPage: Component { MainPage {} }
     cover: Qt.resolvedUrl("cover/CoverPage.qml")
-    // Portrait everywhere; the device spike page also tries landscape.
-    allowedOrientations: pageStack.currentPage && pageStack.currentPage.objectName === "tableSpike"
-                         ? Orientation.All : Orientation.Portrait
+    // Every page says for itself how it may turn: the main page with
+    // the table and the pushed pages every way, the classic layout
+    // upright only.
+    allowedOrientations: Orientation.All
 }

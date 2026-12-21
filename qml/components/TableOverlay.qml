@@ -7,10 +7,10 @@ import "../js/press.js" as Press
 
 /* Everything that opens over the table layout, one at a time, on a
  * dimmed table (js/overlay.js has the sizes, js/press.js the timing):
- *   roll      the big d20 or coin. The result shows once for every edge
- *             of the phone where someone sits, turned to that edge. It
- *             stays until the next tap anywhere; taps are ignored while
- *             it rolls and for 300 ms after.
+ *   roll      the big d20 or coin. The result shows twice: once for each
+ *             long side of the phone, turned to it (with two players,
+ *             once for each end). It stays until the next tap anywhere;
+ *             taps are ignored while it rolls and for 300 ms after.
  *   menu      one upright card with the pulley menu's entries, and Close
  *   newgame   one upright card: the names, Start, Change setup, Cancel
  *   endgame   an area on every seat, turned to its player: the first
@@ -27,13 +27,22 @@ import "../js/press.js" as Press
  *
  * The item fills the page and lives beside the table, not in it: the
  * table is rebuilt when the app comes back to the foreground, and what
- * is open stays. Sizes inside are layout units (u px each). */
+ * is open stays. Sizes inside are layout units (u px each).
+ *
+ * When the page has turned with the phone (`turns`), the die, the coin
+ * and End game are drawn as the table is: laid out for the phone held
+ * upright and turned back on the page, so each face and each seat's
+ * area lies where that player sits. The cards and End game's Cancel are
+ * upright on the page, for whoever holds the phone. At the turn itself
+ * the die or coin closes (the bar keeps the result) and the rest stays
+ * open. */
 Item {
     id: overlay
     objectName: "tableOverlay"
 
     property real gutter: 6              // px between the table's areas, and its margin
-    property real cut: 0                 // px of camera clearance at the top of the screen
+    property real cut: 0                 // px of camera clearance at the top of the phone
+    property int turns: 0                // quarter turns the table is drawn turned back on the page
 
     signal opened()                      // something is about to show
     signal pageRequested(string id)      // history, settings, tools, stats, newgame
@@ -54,8 +63,12 @@ Item {
     property var _confirm: null          // Press.createConfirm
 
     readonly property real u: Math.min(width, height) / 390
-    readonly property real wu: u > 0 ? width / u : 0     // the screen in units
-    readonly property real hu: u > 0 ? height / u : 0
+    // the table's own size: the phone held upright
+    readonly property real tableW: Math.min(width, height)
+    readonly property real tableH: Math.max(width, height)
+    // where an upright card may be: the page, less the camera's end of it
+    readonly property var cardRoom: Overlay.cardRoom(u > 0 ? width / u : 0, u > 0 ? height / u : 0,
+                                                     Seating.cameraEdge(turns), u > 0 ? cut / u : 0)
     readonly property int n: app.rev >= 0 ? app.game.players.length : 2
 
     readonly property color dim: "#cc04080b"
@@ -139,8 +152,8 @@ Item {
         close()
         app.endGame(seat)
     }
-    // The screen has turned: the die or coin closes (its result stays
-    // in the bar); the rest stays, and presses wait out the guard again,
+    // The page has turned: the die or coin closes (its result stays in
+    // the bar); the rest stays, and presses wait out the guard again,
     // so a finger that was down does nothing when it lifts.
     function turned() {
         if (view === "roll") close()
@@ -195,7 +208,10 @@ Item {
             Item {
                 id: rollView
                 readonly property bool coin: overlay.rollKind === "coin"
-                readonly property var m: Overlay.rollLayout(overlay.n, overlay.rollKind, overlay.wu, overlay.hu)
+                readonly property var m: Overlay.rollLayout(overlay.n, overlay.rollKind,
+                    overlay.u > 0 ? overlay.tableW / overlay.u : 0, overlay.u > 0 ? overlay.tableH / overlay.u : 0)
+                // turned with the table: a face to each long side of the phone
+                rotation: -90 * overlay.turns
                 // grey while it rolls, gold once it has settled
                 readonly property color paint: overlay.rolling ? overlay.textColour : overlay.gold
                 readonly property real line: Overlay.BIG_LINE * overlay.u
@@ -248,7 +264,7 @@ Item {
                         border.color: rollView.paint
                     }
 
-                    Repeater { // one face for every edge with someone at it
+                    Repeater { // a face for each long side (two players: each end)
                         model: rollView.m.faces.length
                         Item {
                             readonly property var f: rollView.m.faces[index]
@@ -300,14 +316,15 @@ Item {
     // ---- menu: one upright card ----
     Loader {
         anchors.centerIn: parent
-        anchors.verticalCenterOffset: overlay.cut / 2
+        anchors.horizontalCenterOffset: overlay.cardRoom.dx * overlay.u
+        anchors.verticalCenterOffset: overlay.cardRoom.dy * overlay.u
         active: overlay.view === "menu"
         sourceComponent: Component {
             Item {
                 id: menu
                 readonly property var items: app.rev >= 0 ? Overlay.menuItems(app.game) : []
-                readonly property var m: Overlay.menuLayout(items.length, overlay.wu,
-                                                            overlay.hu - (overlay.u > 0 ? overlay.cut / overlay.u : 0))
+                readonly property var m: Overlay.menuLayout(items.length, overlay.cardRoom.width,
+                                                            overlay.cardRoom.height)
                 width: m.width * overlay.u
                 height: m.height * overlay.u
 
@@ -357,13 +374,14 @@ Item {
     // ---- quick New game: one upright card ----
     Loader {
         anchors.centerIn: parent
-        anchors.verticalCenterOffset: overlay.cut / 2
+        anchors.horizontalCenterOffset: overlay.cardRoom.dx * overlay.u
+        anchors.verticalCenterOffset: overlay.cardRoom.dy * overlay.u
         active: overlay.view === "newgame"
         sourceComponent: Component {
             Item {
                 id: quick
                 readonly property var players: app.rev >= 0 ? Overlay.seatPlayers(app.game) : []
-                readonly property var m: Overlay.quickLayout(players.length, overlay.wu)
+                readonly property var m: Overlay.quickLayout(players.length, overlay.cardRoom.width)
                 readonly property var buttons: [
                     { id: "start", label: "Start", icon: "close", primary: true },
                     { id: "setup", label: "Change setup", icon: "settings", primary: false },
@@ -455,13 +473,16 @@ Item {
 
     // ---- End game: an area on every seat, and Cancel in the bar ----
     Loader {
-        anchors.fill: parent
+        anchors.centerIn: parent
         active: overlay.view === "endgame"
         sourceComponent: Component {
             Item {
                 id: end
-                // the table's own places (TableView), so every area lies
-                // on that player's panel
+                // the table's own places (TableView), turned as it is, so
+                // every area lies on that player's panel
+                width: overlay.tableW
+                height: overlay.tableH
+                rotation: -90 * overlay.turns
                 readonly property var layout: Seating.tableLayoutCut(overlay.n, 0, width, height, overlay.u,
                                                                      overlay.gutter, overlay.gutter, overlay.cut)
                 readonly property var players: app.rev >= 0 ? Overlay.seatPlayers(app.game) : []
@@ -577,17 +598,19 @@ Item {
                     }
                 }
 
-                TouchZone { // the one Cancel, upright, in the middle of the bar
+                TouchZone { // the one Cancel, in the middle of the bar, upright on the page
                     id: cancel
                     objectName: "end:cancel"
                     holds: false
                     readonly property var bar: end.layout ? end.layout.bar : null
                     readonly property real clear: bar && bar.atTop ? overlay.cut : 0
+                    readonly property bool quarter: overlay.turns % 2 === 1
+                    // its size as the reader sees it
                     readonly property var c: Overlay.endCancel(bar ? bar.direction : "row",
-                        bar && overlay.u > 0 ? Math.min(bar.width, bar.height) / overlay.u : 52, false)
+                        bar && overlay.u > 0 ? Math.min(bar.width, bar.height) / overlay.u : 52, quarter)
                     visible: bar !== null
-                    width: c.width * overlay.u
-                    height: c.height * overlay.u
+                    width: (quarter ? c.height : c.width) * overlay.u
+                    height: (quarter ? c.width : c.height) * overlay.u
                     x: bar ? bar.x + (bar.width - width) / 2 : 0
                     y: bar ? bar.y + clear + (bar.height - clear - height) / 2 : 0
                     onTapped: if (pressedAt >= overlay.quietUntil) overlay.close()
@@ -601,6 +624,7 @@ Item {
                     }
                     Column {
                         anchors.centerIn: parent
+                        rotation: Seating.uprightRotation(overlay.turns)
                         Icon {
                             anchors.horizontalCenter: parent.horizontalCenter
                             name: "cross"

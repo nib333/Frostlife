@@ -5,12 +5,19 @@ import "../js/seating.js" as Seating
 /* The table layout: every seat (TableSeat) placed by seating.js
  * around the centre bar (TableBar), for 2-6 players. A drag
  * that starts on a seat, or in a gutter beside it, belongs to the
- * table; only the bar lets a pull through to the page's pulley menu. */
+ * table; only the bar lets a pull through to the page's pulley menu.
+ *
+ * The table is always laid out for the phone held upright. When the
+ * page turns with the phone, the main page draws the table turned back
+ * on it (`turns`), so every seat stays at its own edge of the phone and
+ * the camera at the table's top; only the bar's buttons follow the
+ * reader. */
 Item {
     id: table
 
     property real gutter: 6              // px between areas, and the margin
     property real cut: 0                 // px of camera clearance at the top of the screen
+    property int turns: 0                // quarter turns the table is drawn turned back on the page
 
     signal detailRequested(int playerIndex)
     // from the bar: each opens something over the table (TableOverlay)
@@ -64,6 +71,7 @@ Item {
         direction: table.layout ? table.layout.bar.direction : "row"
         u: table.u
         topClear: table.layout && table.layout.bar.atTop ? table.cut : 0
+        turns: table.turns
         onNewGameRequested: table.newGameRequested()
         onRollRequested: table.rollRequested(kind)
         onMenuRequested: table.menuRequested()

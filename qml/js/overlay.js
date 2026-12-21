@@ -7,10 +7,13 @@
  * imports above are plain JS modules too; under node,
  * tests/lib/qmljs.js binds them).
  *
- * The die and the coin show their result once for each edge of the
- * phone where someone sits, turned to that edge. End game has one area
- * per seat, laid out like the table. The menu and the quick New game
- * are one card in the middle of the screen, upright.
+ * The die and the coin show their result twice: once for each long
+ * side of the phone, turned to it, or with two players once for each
+ * end. End game has one area per seat, laid out like the table. Both
+ * are drawn as the table is: where the page has turned with the phone,
+ * turned back on it. The menu and the quick New game are one card in
+ * the middle of the page, upright for whoever holds the phone, and
+ * clear of the camera (cardRoom).
  *
  * Sizes are in layout units, as in table.js: the screen's short side is
  * 390 units. The touch timing (the 300 ms guard, the roll's ticks, tap
@@ -29,48 +32,60 @@ var BIG_MAX = 420;
 var BIG_HEX = 1.155;         // a regular hexagon, point up: height over width
 var BIG_LINE = 5;            // its outline, and the coin's rim
 var BIG_PAD = 0.05;          // of the width: each face keeps off its own edge
-// With the bottom end taken too, the long sides share the far half of
-// the shape. Their faces sit this far down that half, not in its
-// middle, where the outer corner of a "20" or a "Tails" would cross
-// the outline (the hexagon's slanted edge, the coin's rim).
-var BIG_SIDE_DOWN = 0.62;
-// the faces' font size as a share of the width; `three` when the
-// bottom end is taken too and the long sides share a row
-var BIG_FONT = { d20: { two: 0.36, three: 0.26 }, coin: { two: 0.2, three: 0.16 } };
+var BIG_FONT = { d20: 0.36, coin: 0.2 };        // the faces' font size, of the width
 var UNDERLINE = { thick: 0.08, below: 0.12 };   // of the font size
 
-/* The big die or coin for `count` players on a width × height screen:
+/* The big die or coin for `count` players on a width × height table
+ * (the phone held upright):
  *   { w, h, font, faces: [{ edge, cx, cy, rotation }] }
  * w × h is the shape itself, to be centred; each face is centred on
- * (cx, cy) inside it and turned to its edge. The shape is divided as
- * the table is (seating.js regions): one part per edge with someone at
- * it. A word that is wider than its part ("Tails") runs over it, into
- * the other part, never over the outline. */
+ * (cx, cy) inside it and turned to its edge. The shape is halved
+ * (seating.js regions): a face for each long side of the phone, also
+ * when someone sits at the bottom end as well (3 and 5 players: a third
+ * face is too cramped in the shape); with two players, a face for each
+ * end. A word that is wider than its half ("Tails") runs over it, into
+ * the other half, never over the outline. */
 function rollLayout(count, kind, width, height) {
     var w = Math.max(0, Math.min(BIG_SHARE.width * width, BIG_SHARE.height * height, BIG_MAX));
     var h = kind === "coin" ? w : w * BIG_HEX;
     var regions = Seating.seatingOf(count).regions;
-    var edges = Seating.edgesOf(count);
+    var edges = [];
+    regions.join(" ").split(" ").forEach(function (e) { if (edges.indexOf(e) < 0) edges.push(e); });
     var rects = Seating.areaRects({
         columns: regions[0].indexOf(" ") >= 0 ? "1fr 1fr" : "1fr",
         rows: regions.length > 1 ? "1fr 1fr" : "1fr",
         areas: regions
     }, w, h, 1, 0, 0);
     var shift = { left: [1, 0], right: [-1, 0], top: [0, 1], bottom: [0, -1] };
-    var sizes = BIG_FONT[kind === "coin" ? "coin" : "d20"];
     return {
         w: w, h: h,
-        font: w * (edges.length > 2 ? sizes.three : sizes.two),
+        font: w * BIG_FONT[kind === "coin" ? "coin" : "d20"],
         faces: edges.map(function (edge) {
             var r = rects[edge], off = w * BIG_PAD / 2;
-            var side = edge === "left" || edge === "right";
             return {
                 edge: edge,
                 cx: r.x + r.width / 2 + shift[edge][0] * off,
-                cy: r.y + r.height * (side && regions.length > 1 ? BIG_SIDE_DOWN : 0.5) + shift[edge][1] * off,
+                cy: r.y + r.height / 2 + shift[edge][1] * off,
                 rotation: Seating.rotationFor(edge)
             };
         })
+    };
+}
+
+/* ---- the upright cards ----
+ * Where a card may be on a width × height page whose `camera` edge
+ * ("top" | "left" | "bottom" | "right", seating.js cameraEdge) holds
+ * the camera in its outer `cut`: the room left beside it, and how far
+ * the middle of that room is from the middle of the page.
+ *   → { width, height, dx, dy } */
+function cardRoom(width, height, camera, cut) {
+    cut = Math.max(0, cut || 0);
+    var across = camera === "left" || camera === "right";
+    return {
+        width: Math.max(0, width - (across ? cut : 0)),
+        height: Math.max(0, height - (across ? 0 : cut)),
+        dx: camera === "left" ? cut / 2 : camera === "right" ? -cut / 2 : 0,
+        dy: camera === "top" ? cut / 2 : camera === "bottom" ? -cut / 2 : 0
     };
 }
 
@@ -210,7 +225,7 @@ if (typeof module !== "undefined" && module.exports) {
         CARD_MARGIN: CARD_MARGIN, CARD_PAD: CARD_PAD, CARD_RADIUS: CARD_RADIUS, TILE_RADIUS: TILE_RADIUS,
         BIG_HEX: BIG_HEX, BIG_LINE: BIG_LINE, BIG_MAX: BIG_MAX, UNDERLINE: UNDERLINE,
         MENU: MENU, QUICK: QUICK, END: END,
-        rollLayout: rollLayout,
+        rollLayout: rollLayout, cardRoom: cardRoom,
         menuItems: menuItems, menuKind: menuKind, menuLayout: menuLayout,
         quickLayout: quickLayout,
         soleSurvivor: soleSurvivor, seatPlayers: seatPlayers,

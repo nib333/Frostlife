@@ -48,8 +48,8 @@ section("the bar and the edges");
 for (let n = 2; n <= 6; n++) {
     const s = S.SEATINGS[n];
     ok(s.faces.length === n && [...Array(n).keys()].every((i) => touchesBar(s, i)), n + " players: every seat touches the bar");
-    same([...new Set(s.regions.join(" ").split(" "))].sort(), S.edgesOf(n).slice().sort(),
-         n + " players: the die has one face per edge with someone at it");
+    same([...new Set(s.regions.join(" ").split(" "))], n === 2 ? ["top", "bottom"] : ["left", "right"],
+         n + " players: the die has a face for " + (n === 2 ? "each end" : "each long side, and no third one"));
 }
 same(S.edgesOf(2), ["top", "bottom"], "2 players sit at the ends");
 same(S.edgesOf(5), ["left", "right", "bottom"], "5 players: both sides and the bottom");
@@ -170,5 +170,71 @@ ok(tilesAll, "the touch areas still cover the whole screen");
 same(S.tableLayoutCut(4, 0, 1080, 2400, u, g, pad, 0), S.tableLayout(4, 0, 1080, 2400, u, g, pad), "no cut: the plain table");
 ok(S.tableLayoutCut(4, 0, 0, 0, u, g, pad, cut) === null && S.tableLayoutCut(4, 0, 1080, cut, u, g, pad, cut) === null,
    "nothing while the screen has no size");
+
+section("a page that turns with the phone");
+same([0, 90, 180, 270, 360, -90].map(S.turnsOf), [0, 1, 2, 3, 0, 3], "the page's rotation as quarter turns of the table");
+same([undefined, NaN, 89.6].map(S.turnsOf), [0, 0, 1], "no rotation yet is no turn");
+same([0, 1, 2, 3].map(S.uprightRotation), [0, 90, 180, -90], "upright in a turned table: the page's own rotation");
+same([0, 1, 2, 3].map(S.cameraEdge), ["top", "left", "bottom", "right"], "where the camera lies on the page");
+ok([0, 1, 2, 3].every((t) => S.seatingOf(2, t).faces[0] === S.cameraEdge(t)),
+   "that is the edge the top seat of two is drawn at when the grid itself is turned");
+
+section("the bar's buttons");
+// 4 players: the bar across the table, 1080 px less two 12 px margins, 52 units thick
+const bw = 1056, bt = 52 * u;
+const b0 = S.barButtons(5, "row", 0, bw, bt, u, 0);
+ok(Math.abs(b0.width - 60 * u) < 1e-9 && Math.abs(b0.height - 48 * u) < 1e-9 && b0.rotation === 0,
+   "across the page: 60 × 48 units, upright");
+const share = (bw - 5 * 60 * u) / 5;
+ok(b0.cells.every((c, i) => Math.abs(c.x - (share * (i + 0.5) + 60 * u * i)) < 1e-9
+                            && Math.abs(c.y - (bt - 48 * u) / 2) < 1e-9),
+   "spread along the bar with half a share at each end, centred across it");
+const b1 = S.barButtons(5, "row", 1, bw, bt, u, 0);
+ok(Math.abs(b1.width - 60 * u) < 1e-9 && Math.abs(b1.height - 44 * u) < 1e-9 && b1.rotation === 90,
+   "a quarter turn: the reader's 44 × 60 units, lying along the bar, content turned upright");
+const gap = (bw - 5 * 60 * u) / 6;
+ok(b1.cells.every((c, i) => Math.abs(c.x - (gap * (5 - i) + 60 * u * (4 - i))) < 1e-9),
+   "with equal gaps, and the first button at the reader's top: the far end of the bar");
+const b3 = S.barButtons(5, "row", 3, bw, bt, u, 0);
+ok(b3.rotation === -90 && b3.cells.every((c, i) => Math.abs(c.x - (gap * (i + 1) + 60 * u * i)) < 1e-9),
+   "the other quarter turn: the same, in the bar's own order");
+same(S.barButtons(5, "row", 2, bw, bt, u, 0).cells.map((c) => c.x), b0.cells.map((c) => c.x).reverse(),
+     "upside down: the portrait bar in reverse");
+// 6 players: the spine, 44 units thick, 2400 px less the margins, 70 px of camera
+const st = 44 * u, sl = 2376, cam = 70;
+const s0 = S.barButtons(5, "column", 0, st, sl, u, cam);
+const sgap = (sl - cam - 5 * 60 * u) / 6;
+ok(Math.abs(s0.width - 44 * u) < 1e-9 && Math.abs(s0.height - 60 * u) < 1e-9
+   && s0.cells.every((c, i) => Math.abs(c.y - (cam + sgap * (i + 1) + 60 * u * i)) < 1e-9 && Math.abs(c.x) < 1e-9),
+   "the spine: 44 × 60 units with equal gaps, below the camera");
+const s1 = S.barButtons(5, "column", 1, st, sl, u, cam);
+const sshare = (sl - cam - 5 * 60 * u) / 5;
+ok(Math.abs(s1.width - 44 * u) < 1e-9 && Math.abs(s1.height - 60 * u) < 1e-9 && s1.rotation === 90
+   && s1.cells.every((c, i) => Math.abs(c.y - (cam + sshare * (i + 0.5) + 60 * u * i)) < 1e-9),
+   "a quarter turn: the reader sees a bar across, 60 wide and as thick as the spine, in the spine's own order");
+same(S.barButtons(5, "column", 3, st, sl, u, cam).cells.map((c) => c.y), s1.cells.map((c) => c.y).reverse(),
+     "the other quarter turn: reversed, so the first button is at the reader's left");
+let barFits = true, readerOrder = true;
+for (const dir of ["row", "column"])
+    for (let t = 0; t < 4; t++) {
+        const row = dir === "row", w = row ? bw : st, h = row ? bt : sl;
+        const B = S.barButtons(5, dir, t, w, h, u, cam);
+        const clear = row ? 0 : cam;
+        B.cells.forEach((c, i) => {
+            if (c.x < -1e-9 || c.y < clear - 1e-9 || c.x + B.width > w + 1e-9 || c.y + B.height > h + 1e-9) barFits = false;
+            if (i && Math.abs(row ? c.x - B.cells[i - 1].x : c.y - B.cells[i - 1].y) < B[row ? "width" : "height"] - 1e-9) barFits = false;
+        });
+        // the first button's centre, turned onto the page: left of or above the last one's
+        const turnPt = (c) => {
+            let x = c.x + B.width / 2, y = c.y + B.height / 2, W = w, H = h;
+            for (let k = 0; k < t; k++) { const nx = y, ny = W - x; x = nx; y = ny; const s = W; W = H; H = s; }
+            return [x, y];
+        };
+        const a = turnPt(B.cells[0]), z = turnPt(B.cells[4]);
+        if (!(a[0] < z[0] - 1 || a[1] < z[1] - 1) || a[0] > z[0] + 1 || a[1] > z[1] + 1) readerOrder = false;
+    }
+ok(barFits, "every bar and turn: the buttons lie inside the bar, clear of the camera, without overlapping");
+ok(readerOrder, "every bar and turn: the first button is the reader's leftmost or topmost");
+ok(S.barButtons(5, "column", 0, st, 200, u, 0).height === 40, "a short spine: the buttons give way");
 
 done();

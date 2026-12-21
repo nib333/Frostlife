@@ -11,6 +11,7 @@ Page {
     id: page
 
     Rectangle { anchors.fill: parent; color: app.canvasColor; z: -1 }
+    allowedOrientations: Orientation.All     // turns with the phone
 
     RemorsePopup { id: remorse }
 

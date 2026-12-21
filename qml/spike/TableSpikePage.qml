@@ -17,7 +17,7 @@ import "../js/gamestate.js" as Game
  */
 Page {
     id: page
-    objectName: "tableSpike"     // the root window allows all orientations on this page only
+    objectName: "tableSpike"
     allowedOrientations: Orientation.All
 
     property int count: 4

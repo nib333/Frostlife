@@ -15,11 +15,16 @@
  * long sides, "top" and "bottom" the short ends. `at` is each seat's
  * place on the table in grid units, used only to work out how the
  * others sit as one player sees them (seatMap). `regions` divides the
- * big die or coin into one face per edge (areas, top to bottom).
+ * big die or coin into its faces (areas, top to bottom): one for each
+ * long side, or with two players one for each end.
  *
  * These are the portrait seatings. Landscape is the same table turned a
  * quarter turn as a whole (turnSeating), so every player still sees the
- * others where they were, and seatMap needs no turn.
+ * others where they were, and seatMap needs no turn. On the phone the
+ * page turns with the device and the table is drawn turned back on it
+ * (turnsOf), so every seat stays at its own edge of the phone; only
+ * what is upright for the reader follows the page (uprightRotation,
+ * barButtons, cameraEdge).
  */
 
 var SEATINGS = {
@@ -30,7 +35,7 @@ var SEATINGS = {
     3: { columns: "1fr 1fr", rows: "3fr 52u 2fr", bar: "row",
          areas: ["s0 s1", "bar bar", "s2 s2"],
          faces: ["left", "right", "bottom"], at: [[0, 0], [1, 0], [0.5, 1]],
-         regions: ["left right", "bottom bottom"] },
+         regions: ["left right"] },
     4: { columns: "1fr 1fr", rows: "1fr 52u 1fr", bar: "row",
          areas: ["s0 s1", "bar bar", "s2 s3"],
          faces: ["left", "right", "left", "right"], at: [[0, 0], [1, 0], [0, 1], [1, 1]],
@@ -39,7 +44,7 @@ var SEATINGS = {
          areas: ["s0 bar s1", "s2 bar s3", "s4 s4 s4"],
          faces: ["left", "right", "left", "right", "bottom"],
          at: [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 2]],
-         regions: ["left right", "bottom bottom"] },
+         regions: ["left right"] },
     6: { columns: "1fr 44u 1fr", rows: "1fr 1fr 1fr", bar: "column",
          areas: ["s0 bar s1", "s2 bar s3", "s4 bar s5"],
          faces: ["left", "right", "left", "right", "left", "right"],
@@ -104,6 +109,20 @@ function uprightEdge(turns) { return ["bottom", "left", "top", "right"][quarter(
 function rotationFor(edge) {
     return { bottom: 0, left: 90, top: 180, right: -90 }[edge];
 }
+
+/* ---- a page that turns with the phone ----
+ * The page is drawn rotated `degrees` clockwise on the screen (0, 90,
+ * 180, 270). A table that is to stay where it is on the phone is drawn
+ * on that page turned back: that many quarter turns counterclockwise. */
+function turnsOf(degrees) { return quarter((Number(degrees) || 0) / 90); }
+
+/* The rotation, in degrees clockwise, that makes something inside a
+ * table turned `turns` upright for whoever reads the page. */
+function uprightRotation(turns) { return rotationFor(uprightEdge(turns)); }
+
+/* The edge of the page that lies along the top of the phone, where the
+ * camera is, when the table is turned `turns` on it. */
+function cameraEdge(turns) { return ["top", "left", "bottom", "right"][quarter(turns)]; }
 
 /* ---- seat map ----
  * Looking across the table from each edge: which way is ahead and
@@ -258,6 +277,45 @@ function tableLayoutCut(count, turns, width, height, unit, gap, pad, cut) {
     return layout;
 }
 
+/* ---- the bar's buttons ----
+ * `count` buttons in a bar of width × height px, in the table's own
+ * coordinates; `direction` is the bar's own ("row" across the table,
+ * "column" the spine), `clear` px at the spine's top end are kept free
+ * for the camera. On a table turned a quarter turn, a bar across the
+ * table runs up the page and the spine across it, and the buttons are
+ * the size and spacing of the bar the reader sees:
+ *   across the page: 60 × 48 units (never thicker than the bar), spread
+ *                    with half a share of the free room at each end
+ *   up the page:     44 × 60 units, with equal gaps
+ * The first button is always the reader's leftmost or topmost one, so
+ * the order along the bar is reversed where the turn calls for it.
+ *   → { width, height, rotation, cells: [{ x, y }] }
+ * width × height is every button's box in the table's coordinates,
+ * rotation what makes its content upright for the reader. */
+var BAR_BUTTON = { across: { width: 60, height: 48 }, up: { width: 44, height: 60 } };
+
+function barButtons(count, direction, turns, width, height, unit, clear) {
+    var t = quarter(turns), row = direction === "row";
+    var across = row !== (t % 2 === 1);          // as the reader sees the bar
+    clear = row ? 0 : (clear || 0);
+    var length = Math.max(0, (row ? width : height) - clear), thick = row ? height : width;
+    var size = across ? BAR_BUTTON.across : BAR_BUTTON.up;
+    var along = Math.min((across ? size.width : size.height) * unit, length / count);
+    var over = Math.min((across ? size.height : size.width) * unit, thick);
+    var free = length - count * along;
+    var reversed = row ? (t === 1 || t === 2) : (t === 2 || t === 3);
+    var cells = [];
+    for (var i = 0; i < count; i++) {
+        var k = reversed ? count - 1 - i : i;
+        var at = across ? free / count * (k + 0.5) + along * k
+                        : free / (count + 1) * (k + 1) + along * k;
+        cells.push(row ? { x: at, y: (height - over) / 2 }
+                       : { x: (width - over) / 2, y: clear + at });
+    }
+    return { width: row ? along : over, height: row ? over : along,
+             rotation: uprightRotation(t), cells: cells };
+}
+
 /* Which LOCAL edge of a seat's panel lies along the top of the screen,
  * where the camera cutout is: "" none, or "bottom", "left", "right".
  * Turning a panel to face `face` puts its local bottom at that edge;
@@ -276,6 +334,10 @@ if (typeof module !== "undefined" && module.exports) {
         turnSeating: turnSeating,
         uprightEdge: uprightEdge,
         rotationFor: rotationFor,
+        turnsOf: turnsOf,
+        uprightRotation: uprightRotation,
+        cameraEdge: cameraEdge,
+        barButtons: barButtons,
         seatMap: seatMap,
         edgesOf: edgesOf,
         trackSizes: trackSizes,
