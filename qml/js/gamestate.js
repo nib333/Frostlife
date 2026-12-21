@@ -573,7 +573,7 @@ function shuffleSeats(game, rand) {
 }
 
 /* Stats identity key. Records key players by NAME across games, and
- * "Masa" / "masa " are the same human: aggregate on the trimmed,
+ * "Alder" / "alder " are the same human: aggregate on the trimmed,
  * case-insensitive form (display keeps whatever casing was typed). */
 function nameKey(name) {
     return String(name || "").trim().toLowerCase();

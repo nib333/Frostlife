@@ -1,15 +1,18 @@
-/* Writes the table layout's icons to qml/icons/: one SVG per icon and
- * ink, <name>-black.svg and <name>-white.svg. Every panel's ink is black
- * or white (js/palette.js), so two files per icon cover every panel
+/* Writes the table layout's icons to qml/icons/, one SVG per icon and
+ * ink, and only the ones some QML shows. Every panel's ink is black or
+ * white (js/palette.js), so the icons drawn on a panel (PANEL_ICONS)
+ * come as <name>-black.svg and <name>-white.svg and cover every panel
  * with no recolouring at runtime. A few more come in each panel colour
- * (ON_ICONS), for controls that are filled with the ink, and the cards
- * and areas that open over the table have their own inks
- * (OVERLAY_ICONS). The icons are 24×24 round-capped
- * strokes, width 2; the skull ("dead") is the one filled shape, its
- * eyes and nose cut out by the even-odd rule.
+ * (ON_ICONS), for controls that are filled with the ink. The bar's
+ * icons have the bar's inks (BAR_ICONS; gold only for a result), and
+ * the cards and areas that open over the table their own
+ * (OVERLAY_ICONS). The icons are 24×24 round-capped strokes, width 2;
+ * the skull ("dead") is the one filled shape, its eyes and nose cut out
+ * by the even-odd rule.
  *
  * run: node tools/make_icons.js   (tests/test_icons.js checks the files
- * match this list, so edit here and regenerate) */
+ * match this list, so edit here and regenerate; the script writes
+ * files but removes none, so delete a file it no longer lists) */
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -54,14 +57,23 @@ const FILLED = ["dead"];
 // drawn small or as the one mark on a control: a heavier stroke
 const STROKES = { check: 4.4, down: 3, close: 2.6 };
 const INKS = { black: "#000000", white: "#ffffff" };
+// What is drawn on a player's colour, in the panel's ink: the strip's
+// counters, the statuses after the name, the skull, tiles that are not
+// on, the picker's tick and the small arrows. An icon that is only ever
+// in the bar, on a card or on an ink-filled control is not here.
+const PANEL_ICONS = ["poison", "energy", "experience", "rad", "monarch", "initiative", "blessing",
+                     "custom", "dead", "check", "edit", "down", "next", "back", "status-off"];
 // On a control filled with the panel's ink (a tile that is on, the
 // tick) the icon is the panel's own colour: <name>-on-<colour id>.svg
 const ON_ICONS = ["poison", "energy", "experience", "rad", "monarch", "initiative", "blessing",
                   "custom", "status-on", "close"];
 const ON_COLOURS = Object.keys(Palette.SHADES);
-// the centre bar's icons on the canvas: at rest, pressed, and showing a result
+// the centre bar's icons on the canvas: at rest, pressed, and showing a
+// result (gold: only the coin once flipped and the d20 once rolled)
 const BAR_ICONS = ["undo", "newgame", "coin", "coin-rim", "d20", "menu"];
 const BAR_INKS = { bar: "#dbe6ed", accent: "#8cc4ea", gold: "#f0d27a" };
+const BAR_RESULT_INK = "gold";
+const BAR_RESULT_ICONS = ["coin", "d20"];
 
 // What opens over the table (the menu card, quick New game, End game):
 // tiles' icons in the accent; on an accent-filled button in the dark
@@ -88,10 +100,13 @@ function svg(name, ink, stroke) {
 
 function files() {
     const out = {};
-    for (const name of Object.keys(ICONS))
+    for (const name of PANEL_ICONS)
         for (const ink of Object.keys(INKS)) out[name + "-" + ink + ".svg"] = svg(name, INKS[ink]);
     for (const name of BAR_ICONS)
-        for (const ink of Object.keys(BAR_INKS)) out[name + "-" + ink + ".svg"] = svg(name, BAR_INKS[ink]);
+        for (const ink of Object.keys(BAR_INKS)) {
+            if (ink === BAR_RESULT_INK && BAR_RESULT_ICONS.indexOf(name) < 0) continue;
+            out[name + "-" + ink + ".svg"] = svg(name, BAR_INKS[ink]);
+        }
     for (const name of ON_ICONS)
         for (const id of ON_COLOURS) out[name + "-on-" + id + ".svg"] = svg(name, Palette.fillOf(id));
     for (const ink of Object.keys(OVERLAY_ICONS))
@@ -100,7 +115,8 @@ function files() {
     return out;
 }
 
-module.exports = { ICONS, INKS, BAR_ICONS, BAR_INKS, ON_ICONS, ON_COLOURS, OVERLAY_ICONS, OVERLAY_INKS, files };
+module.exports = { ICONS, INKS, PANEL_ICONS, BAR_ICONS, BAR_INKS, BAR_RESULT_INK, BAR_RESULT_ICONS,
+                   ON_ICONS, ON_COLOURS, OVERLAY_ICONS, OVERLAY_INKS, files };
 
 if (require.main === module) {
     const dir = path.join(__dirname, "..", "qml", "icons");

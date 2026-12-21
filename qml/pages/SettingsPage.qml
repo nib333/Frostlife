@@ -46,7 +46,7 @@ Page {
             qsTr("If only one player is still alive, their panel already has a crown.")
         ] },
         { title: qsTr("Undo and saving"), text: [
-            qsTr("Every change to the game can be undone, even Reset. History, in the menu, lists every change, with Undo and Redo."),
+            qsTr("Changes to the game can be undone, even Reset. Starting a new game cannot be undone. History, in the menu, lists every change, with Undo and Redo."),
             qsTr("The game saves itself as you play. If the app closes or the phone restarts, you carry on where you left off.")
         ] },
         { title: qsTr("Turning the phone"), text: [

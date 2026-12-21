@@ -171,7 +171,7 @@ ok(fresh.players[0].life === 20, "reset can change starting life");
 /* ---- undoable reset ---- */
 section("undoable reset");
 g = G.createGame(3, 40);
-G.applyAction(g, { type: "rename", player: 0, name: "Masa" });
+G.applyAction(g, { type: "rename", player: 0, name: "Alder" });
 G.applyAction(g, { type: "life", player: 0, delta: -7 });
 G.applyAction(g, { type: "cmdDamage", player: 0, source: 1, slot: 0, delta: 5 });
 G.applyAction(g, { type: "counter", player: 2, counter: "poison", delta: 3 });
@@ -184,7 +184,7 @@ G.undo(g);
 ok(g.players[0].life === 28, "undo after reset restores life (incl. cmd deduction)");
 ok(g.players[0].cmdDamage[1][0] === 5, "undo after reset restores cmd damage");
 ok(g.players[2].counters.poison === 3, "undo after reset restores counters");
-ok(g.players[0].name === "Masa", "undo after reset restores names");
+ok(g.players[0].name === "Alder", "undo after reset restores names");
 ok(g.log[g.log.length - 1].text === "undo: Reset (life 40)", "undo names the reset");
 ok(G.canRedo(g), "undone reset is redoable");
 G.redo(g);
@@ -616,8 +616,8 @@ ok(JSON.stringify(g.players) === afterBurst, "50 redos re-apply the burst exactl
 
 /* ---- stats name normalization ---- */
 section("stats name normalization");
-ok(G.nameKey("Masa") === G.nameKey("masa "), "trim + case fold: same key");
-ok(G.nameKey("  MASA  ") === "masa", "key is the trimmed lowercase form");
+ok(G.nameKey("Alder") === G.nameKey("alder "), "trim + case fold: same key");
+ok(G.nameKey("  ALDER  ") === "alder", "key is the trimmed lowercase form");
 ok(G.nameKey(null) === "" && G.nameKey(undefined) === "", "non-strings normalize to empty");
 ok(G.nameKey("Åsa") === G.nameKey("åsa"), "unicode case folding");
 ok(G.nameKey("Player 1") !== G.nameKey("Player 2"), "distinct names stay distinct");

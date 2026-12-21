@@ -14,6 +14,12 @@ Frostlife does not collect, transmit, or share any data.
   anyone else. There is no telemetry or crash reporting.
 
 You can delete recorded stats at any time with the in-app "Clear stats"
-option on the Stats page. Saved game state and settings live in your
-user configuration database on the device; they never leave it, and
-starting a new game or reinstalling the app overwrites them.
+option on the Stats page. Starting a new game replaces the saved game.
+
+Saved game state, settings and stats live in your user configuration
+database on the device (dconf, under `/apps/harbour-frostlife/`) and
+never leave it. Uninstalling the app may not remove them: Sailfish OS
+keeps this database when an app is removed, so the saved game, settings
+and stats may still be there if you install the app again. To remove
+them for good, run `dconf reset -f /apps/harbour-frostlife/` in a
+terminal on the phone.

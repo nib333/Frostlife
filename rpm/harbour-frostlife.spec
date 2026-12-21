@@ -1,3 +1,6 @@
+# the RPM header carries a neutral build host, not the build machine's name
+%define _buildhost localhost
+
 Name:       harbour-frostlife
 Summary:    Frostlife — life counter for Magic: The Gathering (EDH)
 Version:    1.1.0
