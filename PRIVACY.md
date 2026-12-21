@@ -4,7 +4,9 @@ Frostlife does not collect, transmit, or share any data.
 
 - **No network access.** The app has no internet permission and makes no
   network requests of any kind — not for analytics, not for updates, not
-  for anything.
+  for anything. The one link out is "Support Frostlife" in Settings:
+  tapping it opens the donation page in your browser, and that page is
+  outside the app.
 - **No accounts.** There is no sign-in, no user identifier, and nothing
   tied to you personally.
 - **All data stays on your device.** Game state, settings, and stats

@@ -5,7 +5,8 @@ Makefile
 *.pro.user
 documentation.list
 .sfdk/
-.claude/settings.local.json
+.claude/
+.tmp/
 
 reference/
 *.bak
