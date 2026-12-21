@@ -33,9 +33,9 @@ import "../js/press.js" as Press
  * and End game are drawn as the table is: laid out for the phone held
  * upright and turned back on the page, so each face and each seat's
  * area lies where that player sits. The cards and End game's Cancel are
- * upright on the page, for whoever holds the phone. At the turn itself
- * the die or coin closes (the bar keeps the result) and the rest stays
- * open. */
+ * upright on the page, for whoever holds the phone. Whatever is open
+ * stays open through a turn: the die or coin keeps rolling or keeps its
+ * result, a card or End game (with its selection) stays as it was. */
 Item {
     id: overlay
     objectName: "tableOverlay"
@@ -152,12 +152,11 @@ Item {
         close()
         app.endGame(seat)
     }
-    // The page has turned: the die or coin closes (its result stays in
-    // the bar); the rest stays, and presses wait out the guard again,
-    // so a finger that was down does nothing when it lifts.
+    // The page has turned: what is open stays (the die or coin goes on
+    // rolling, or keeps its result), and presses wait out the guard
+    // again, so a finger that was down does nothing when it lifts.
     function turned() {
-        if (view === "roll") close()
-        else if (shown) quietUntil = Date.now() + Press.TAP_GUARD_MS
+        if (shown) quietUntil = Date.now() + Press.TAP_GUARD_MS
     }
 
     Connections { // New game, Reset or End game, also from the cover
@@ -193,7 +192,8 @@ Item {
         holds: false
         onTapped: {
             if (overlay.view === "roll") {
-                if (overlay._roll && overlay._roll.acceptsTap(pressedAt)) overlay.close()
+                if (overlay._roll && overlay._roll.acceptsTap(pressedAt) && pressedAt >= overlay.quietUntil)
+                    overlay.close()
             } else if (overlay.view === "menu" || overlay.view === "newgame") {
                 if (pressedAt >= overlay.quietUntil) overlay.close()
             }

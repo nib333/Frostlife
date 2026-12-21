@@ -19,7 +19,9 @@ import "../js/seating.js" as Seating
  * panel moves, and the camera stays at the table's top. What is for
  * whoever holds the phone follows the page: the pulley menu, the bar's
  * buttons, the cards. At the turn every press ends, a pull on the menu
- * too, and for 300 ms none begins.
+ * too, and for 300 ms none begins. On its side the page is too short
+ * for the whole pulley menu: it has New game, Undo and "Menu…", which
+ * opens the menu card with everything.
  *
  * Classic: rows of panels, with the phone upright only. Panels flip 180° iff they are NOT in the
  * bottom row (the full-width panel for odd counts, the last pair for
@@ -86,48 +88,61 @@ Page {
         }
 
         PullDownMenu {
-            MenuItem { // hidden developer switch only (see app.spikeEnabled)
-                text: "Table spike"
-                visible: app.spikeEnabled
-                onClicked: pageStack.push(Qt.resolvedUrl("../spike/TableSpikePage.qml"))
-            }
+            id: pulley
+            // on its side, only New game, Undo and Menu…
+            readonly property bool full: page.turns % 2 === 0
+
             MenuItem {
+                objectName: "pulley:newgame"
                 text: qsTr("New game")
                 onClicked: pageStack.push(Qt.resolvedUrl("NewGameDialog.qml"))
             }
             MenuItem {
+                visible: pulley.full
                 text: qsTr("End game")
                 onClicked: pageStack.push(Qt.resolvedUrl("EndGameDialog.qml"))
             }
             MenuItem {
+                visible: pulley.full
                 text: qsTr("Reset (life %1)").arg(app.game.startingLife)
                 onClicked: app.reset()
             }
             MenuItem {
+                visible: pulley.full
                 text: qsTr("History")
                 onClicked: pageStack.push(Qt.resolvedUrl("HistoryPage.qml"))
             }
             MenuItem {
+                visible: pulley.full
                 text: qsTr("Settings")
                 onClicked: pageStack.push(Qt.resolvedUrl("SettingsPage.qml"))
             }
             MenuItem {
+                visible: pulley.full
                 text: qsTr("Tools")
                 onClicked: pageStack.push(Qt.resolvedUrl("ToolsPage.qml"))
             }
             MenuItem {
+                visible: pulley.full
                 text: qsTr("Stats")
                 onClicked: pageStack.push(Qt.resolvedUrl("StatsPage.qml"))
             }
             MenuItem {
+                objectName: "pulley:undo"
                 text: qsTr("Undo")
                 enabled: app.canUndo
                 onClicked: app.undoAction()
             }
             MenuItem {
+                visible: pulley.full && app.canRedo
                 text: qsTr("Redo")
-                visible: app.canRedo
                 onClicked: app.redoAction()
+            }
+            MenuItem {
+                objectName: "pulley:menu"
+                visible: !pulley.full
+                text: qsTr("Menu…")
+                onClicked: overlay.openMenu()
             }
         }
 

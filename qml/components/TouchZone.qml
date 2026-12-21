@@ -14,12 +14,11 @@ import "../js/press.js" as Press
  * (app.zoneTouched). The main page's Flickable is switched off for that
  * time, so it can't take the finger for a scroll or its pulley menu:
  * that is what keeps the pulley to the bar. Do NOT keep a finger with
- * gesture.grab() instead (grabDrags). It also grabs Qt's mouse, and a
+ * gesture.grab() instead. It also grabs Qt's mouse, and a
  * MultiPointTouchArea never gives that back: after one slide on a zone,
  * the next finger that starts on a MouseArea or on the Flickable is
  * handed to the zone after its first small move, and a pull from the
  * bar no longer opens the menu until a plain tap clears the grab.
- * grabDrags stays only for the device spike page.
  */
 MultiPointTouchArea {
     id: zone
@@ -27,7 +26,6 @@ MultiPointTouchArea {
     signal tapped()
     signal held()
 
-    property bool grabDrags: false
     // false for a control that only acts once: a tap on release,
     // however long the press was
     property bool holds: true
@@ -104,5 +102,4 @@ MultiPointTouchArea {
         else if (inside) tapped()
     }
     onCanceled: cancel()
-    onGestureStarted: if (grabDrags) gesture.grab()
 }

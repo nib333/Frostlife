@@ -22,8 +22,6 @@ DISTFILES += \
     qml/components/TableView.qml \
     qml/components/OverlayTile.qml \
     qml/components/TableOverlay.qml \
-    qml/spike/TableSpikePage.qml \
-    qml/spike/SpikeSeat.qml \
     qml/pages/MainPage.qml \
     qml/pages/PlayerDetailPage.qml \
     qml/pages/NewGameDialog.qml \

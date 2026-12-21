@@ -15,6 +15,8 @@ BuildRequires: desktop-file-utils
 %description
 Frostlife — a dark, EDH-focused life counter for Magic: The
 Gathering.
+Two to six players sit around the phone and each reads their own
+panel, in portrait or landscape; a classic rows layout is a setting.
 Tracks life, commander damage (with partner support), poison and
 other counters, monarch and initiative, with undo and autosave.
 Designed for the Jolla Phone AMOLED display.
