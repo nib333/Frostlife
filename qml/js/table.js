@@ -255,6 +255,82 @@ function fitRow(widths, available, gap, badgeWidth) {
     return { shown: n, overflow: widths.length - n };
 }
 
+/* ---- closed panel geometry, in layout units ----
+ * A closed panel: the name line at the top, the life number in the band
+ * below it, the strip (damage boxes, then counters) along the bottom,
+ * and − and + halves over everything above the strip. */
+var NAME_H = 44;             // the name line: a 44-unit target over the life halves
+var NAME_SIDE = 36;          // life area kept free on each side of the name
+var NAME_MIN = 90;           // a long name shrinks to this before statuses go
+var STATUS_GAP = 6;
+var LIFE_TOP = 28;           // the life band starts below the name's text
+var LIFE_MAX = 160;
+var LIFE_SKULL = 0.62;       // an eliminated player's skull, in life font sizes
+var LIFE_SKULL_GAP = 0.1;
+var STRIP = { height: 58, bottom: 6, side: 8, gap: 18, space: 64, rowH: 24 };
+var STRIP_COMPACT = { height: 48, bottom: 4, side: 8, gap: 10, space: 52, rowH: 21 };
+var MINI_BOX = { 1: 72, 2: 54, 3: 40 };   // a strip box's width by box columns
+var MINI_GAP = 3;
+var STRIP_BADGE = 9;         // the corner "!" in the strip, square
+var COUNTER_GAP = 12;
+var COUNTER_ICON = 21;
+
+/* The strip of a closed panel `height` units high, holding `columns`
+ * columns of boxes (seatMap): its size and the boxes' cells. */
+function stripMetrics(columns, height) {
+    var s = height < COMPACT_SIDE ? STRIP_COMPACT : STRIP;
+    var cellW = MINI_BOX[columns] || MINI_BOX[3];
+    return {
+        compact: s === STRIP_COMPACT,
+        height: s.height, bottom: s.bottom, side: s.side, gap: s.gap, space: s.space,
+        cellW: cellW, rowH: s.rowH, boxGap: MINI_GAP,
+        boxesW: cellW * columns + MINI_GAP * (columns - 1),
+        boxesH: s.rowH * 2 + MINI_GAP
+    };
+}
+
+/* The life number of a closed panel width × height units: its font
+ * size, and for an eliminated player the skull before it and the gap
+ * between (together no wider than three digits would be). */
+function lifeFit(width, height, life, dead) {
+    var band = height - LIFE_TOP - stripMetrics(1, height).space;
+    var size = Math.min(band * 0.89, width * 0.42, LIFE_MAX);
+    var out = { top: LIFE_TOP, band: band, size: size, skull: 0, gap: 0,
+                delta: width < 340 && String(life).length > 2 ? 17 : 24 };
+    if (dead) {
+        var digits = String(life).length;
+        out.size = Math.min(size, width * 0.72 / (digits * 0.572 + LIFE_SKULL + LIFE_SKULL_GAP));
+        out.skull = Math.round(out.size * LIFE_SKULL);
+        out.gap = Math.round(out.size * LIFE_SKULL_GAP);
+    }
+    return out;
+}
+
+/* What one part of a strip box shows (box and part from boxModel,
+ * cellW and rowH from stripMetrics):
+ *   mode   "empty" (a dot, if it is someone else's box), "plain",
+ *          "beside" (the mark next to the number), "badge" (the mark on
+ *          the corner, the number low) or "skull" (no number)
+ *   text, font, skull (the skull's size, in "skull" mode) */
+function stripPart(box, part, cellW, rowH, digitEm) {
+    var text = !part.value ? "" : box.self ? "+" + part.value * 2 : String(part.value);
+    var boxH = box.tall ? rowH * 2 + MINI_GAP : rowH;
+    var n = box.parts.length;
+    var inner = (cellW - 4) / n - (n > 1 ? 5 : 4);
+    var fit = warningFit({ level: part.level, text: text, room: inner, max: 14,
+        markRoom: part.level === "lethal" ? 16 : inner / (text.length + 1),
+        readable: READABLE_STRIP, numberOptional: true, digitEm: digitEm });
+    var out = { mode: fit.mode, text: text, font: fit.font, skull: 0, dot: !part.value && !box.self };
+    if (fit.mode === "skull") out.skull = Math.min(30, Math.floor(Math.min(inner, boxH - 4)));
+    else if (!text) out.mode = "empty";
+    else if (fit.mode === "badge") out.font = Math.min(fit.font, boxH - STRIP_BADGE - 2);
+    return out;
+}
+
+/* ---- the bar's dice: the last result shows in the bar ---- */
+function rollD20(rand) { return Math.floor((rand || Math.random)() * 20) + 1; }
+function flipCoin(rand) { return (rand || Math.random)() < 0.5 ? "Heads" : "Tails"; }
+
 /* ---------- node test shim (inert in QML) ---------- */
 if (typeof module !== "undefined" && module.exports) {
     module.exports = {
@@ -276,6 +352,13 @@ if (typeof module !== "undefined" && module.exports) {
         isCompact: isCompact,
         counterItems: counterItems,
         statusItems: statusItems,
-        fitRow: fitRow
+        fitRow: fitRow,
+        NAME_H: NAME_H, NAME_SIDE: NAME_SIDE, NAME_MIN: NAME_MIN, STATUS_GAP: STATUS_GAP,
+        STRIP_BADGE: STRIP_BADGE, COUNTER_GAP: COUNTER_GAP, COUNTER_ICON: COUNTER_ICON,
+        stripMetrics: stripMetrics,
+        lifeFit: lifeFit,
+        stripPart: stripPart,
+        rollD20: rollD20,
+        flipCoin: flipCoin
     };
 }

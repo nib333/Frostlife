@@ -4,6 +4,7 @@ import Nemo.Configuration 1.0
 import Nemo.KeepAlive 1.2
 import "js/gamestate.js" as Game
 import "js/stats.js" as Stats
+import "js/table.js" as Table
 import "pages"
 
 /* Root window. Owns the single game object and exposes a tiny API the
@@ -67,12 +68,21 @@ ApplicationWindow {
     }
     function undoAction() { Game.undo(game); _sync() }
     function redoAction() { Game.redo(game); _sync() }
-    function reset() { game = Game.resetGame(game); _sync() }
+    function reset() { game = Game.resetGame(game); _clearTable(); _sync() }
     function newGame(n, life, shuffleSeating) {
         game = Game.newGameFrom(game, n, life) // identities carry seat-for-seat
         if (shuffleSeating) Game.shuffleSeats(game)
+        _clearTable()
         _sync()
     }
+
+    // ---- table layout memory: not saved, cleared with every new game
+    // (New game, Reset, End game). The bar shows the last d20 and coin. ----
+    property int tableDie: 0          // 0 = no roll yet this game
+    property string tableCoin: ""     // "" = no flip yet; "Heads" | "Tails"
+    function _clearTable() { tableDie = 0; tableCoin = "" }
+    function rollDie() { tableDie = Table.rollD20() }
+    function flipCoin() { tableCoin = Table.flipCoin() }
 
     function cmdLabel(sourceIndex, slot) { return Game.commanderLabel(game.players[sourceIndex], slot) }
 
@@ -131,7 +141,7 @@ ApplicationWindow {
     ConfigurationValue {
         id: cfgSeating
         key: "/apps/harbour-frostlife/seatingLayout"
-        defaultValue: "rows"    // "rows" | "around"
+        defaultValue: "rows"    // "classic" | anything else: the table
     }
     // Hidden developer switch for the table-layout device spike
     // (qml/spike/). Off unless set by hand over SSH:
@@ -146,6 +156,9 @@ ApplicationWindow {
     property alias keepAwake: cfgKeepAwake.value
     property alias trueBlack: cfgTrueBlack.value
     property alias seatingLayout: cfgSeating.value
+    // the table layout unless the classic one was chosen in Settings
+    // (older values "rows" and "around" both mean the table)
+    readonly property bool tableMode: cfgSeating.value !== "classic"
 
     // ---- persistence (JSON blob in dconf; small state, Harbour-safe) ----
     ConfigurationValue {

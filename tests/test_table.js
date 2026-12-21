@@ -118,4 +118,55 @@ same(T.fitRow([20, 20, 20], 64, 2, 10), { shown: 3, overflow: 0 }, "all fit: no 
 same(T.fitRow([20, 20, 20, 20], 64, 2, 10), { shown: 2, overflow: 2 }, "too many: room for the +N badge");
 ok(T.isCompact(208, 150) && !T.isCompact(286, 174), "the compact strip below a 170-unit short side");
 
+section("closed panel");
+let m = T.stripMetrics(2, 286);
+same([m.compact, m.height, m.space, m.cellW, m.rowH, m.boxesW, m.boxesH], [false, 58, 64, 54, 24, 111, 51],
+     "the usual strip: two columns of boxes, 111 units wide");
+m = T.stripMetrics(3, 150);
+same([m.compact, m.height, m.space, m.rowH, m.boxesW, m.gap], [true, 48, 52, 21, 126, 10],
+     "the compact strip under a 170-unit side");
+let life = T.lifeFit(300, 200, 40, false);
+ok(life.size === (200 - 28 - 64) * 0.89 && T.lifeFit(300, 400, 40, false).size === 300 * 0.42,
+   "life fills its band, or 42% of the width");
+ok(life.skull === 0 && life.delta === 24, "no skull while alive");
+ok(T.lifeFit(286, 900, 40, false).size === 286 * 0.42 && T.lifeFit(900, 900, 40, false).size === 160,
+   "never past 160 units");
+life = T.lifeFit(286, 300, 40, true);
+ok(life.skull > 0 && life.size * (2 * 0.572 + 0.62 + 0.1) <= 286 * 0.72 + 1e-9,
+   "eliminated: a skull, and number and skull within 72% of the width");
+ok(T.lifeFit(300, 300, 120, false).delta === 17 && T.lifeFit(400, 300, 120, false).delta === 24,
+   "the delta shrinks beside a three-digit total in a narrow panel");
+
+g = G.createGame(4, 40);
+const box = (b, seat) => b.find((x) => x.seat === seat);
+let boxes = T.boxModel(g, 0);
+let p = T.stripPart(box(boxes, 1), box(boxes, 1).parts[0], 54, 24);
+same([p.mode, p.dot], ["empty", true], "an empty box: a dot says whose it is");
+p = T.stripPart(box(boxes, 0), box(boxes, 0).parts[0], 54, 24);
+same([p.mode, p.dot], ["empty", false], "an empty tax box: no dot");
+G.applyAction(g, { type: "counter", player: 0, counter: "cmdTax", delta: 2 });
+G.applyAction(g, { type: "cmdDamage", player: 0, source: 1, slot: 0, delta: 7 });
+G.applyAction(g, { type: "cmdDamage", player: 0, source: 2, slot: 0, delta: 17 });
+G.applyAction(g, { type: "cmdDamage", player: 0, source: 3, slot: 0, delta: 21 });
+boxes = T.boxModel(g, 0);
+p = T.stripPart(box(boxes, 0), box(boxes, 0).parts[0], 54, 24);
+same([p.mode, p.text, p.font], ["plain", "+4", 14], "tax shows as +2 per cast");
+p = T.stripPart(box(boxes, 1), box(boxes, 1).parts[0], 54, 24);
+same([p.mode, p.text], ["plain", "7"], "damage below 16 is plain");
+p = T.stripPart(box(boxes, 2), box(boxes, 2).parts[0], 54, 24);
+same([p.mode, p.text], ["beside", "17"], "16-20 in a whole box: the ! beside the number");
+p = T.stripPart(box(boxes, 3), box(boxes, 3).parts[0], 54, 24);
+same([p.mode, p.text], ["beside", "21"], "21+ in a whole box: the skull beside the number");
+G.applyAction(g, { type: "partners", player: 3, value: true });
+boxes = T.boxModel(g, 0);
+p = T.stripPart(box(boxes, 3), box(boxes, 3).parts[0], 40, 21);
+same([p.mode, p.skull > 0], ["skull", true], "21+ in a narrow half: the skull alone");
+G.applyAction(g, { type: "cmdDamage", player: 0, source: 3, slot: 1, delta: 17 });
+boxes = T.boxModel(g, 0);
+p = T.stripPart(box(boxes, 3), box(boxes, 3).parts[1], 40, 21);
+ok(p.mode === "badge" && p.font <= 21 - T.STRIP_BADGE - 2, "16-20 in a narrow half: a corner badge, the number below it");
+
+ok(T.rollD20(() => 0) === 1 && T.rollD20(() => 0.9999) === 20, "a d20 is 1 to 20");
+ok(T.flipCoin(() => 0.2) === "Heads" && T.flipCoin(() => 0.7) === "Tails", "a coin is Heads or Tails");
+
 done();

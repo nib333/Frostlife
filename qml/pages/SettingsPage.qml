@@ -41,16 +41,12 @@ Page {
 
             SectionHeader { text: qsTr("Table") }
 
-            ComboBox {
-                label: qsTr("Seating layout")
-                description: qsTr("Around the table seats players along the phone's sides (4+ players)")
-                currentIndex: app.seatingLayout === "around" ? 1 : 0
-                menu: ContextMenu {
-                    MenuItem { text: qsTr("Rows") }
-                    MenuItem { text: qsTr("Around the table") }
-                }
-                onCurrentIndexChanged:
-                    app.seatingLayout = currentIndex === 1 ? "around" : "rows"
+            TextSwitch {
+                text: qsTr("Around-the-table layout")
+                description: qsTr("Each player reads their own panel from their seat. Off: the classic rows")
+                checked: app.tableMode
+                automaticCheck: false
+                onClicked: app.seatingLayout = app.tableMode ? "classic" : "around"
             }
 
             SectionHeader { text: qsTr("Display") }

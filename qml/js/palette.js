@@ -40,6 +40,9 @@ function tileOf(id) { return shadeOf(id).tile; }
 function inkOf(id) { return shadeOf(id).ink; }
 function antiOf(id) { return shadeOf(id).ink === BLACK_INK ? WHITE_INK : BLACK_INK; }
 function onDarkOf(id) { return shadeOf(id).onDark || shadeOf(id).fill; }
+/* which of the two inks: "black" or "white" (the icon files' names) */
+function inkNameOf(id) { return inkOf(id) === BLACK_INK ? "black" : "white"; }
+function antiNameOf(id) { return inkOf(id) === BLACK_INK ? "white" : "black"; }
 /* the panel's own edge line, or "" for none */
 function edgeOf(id) { return id === "black" ? BLACK_PANEL_EDGE : ""; }
 
@@ -51,6 +54,6 @@ if (typeof module !== "undefined" && module.exports) {
         WHITE_INK: WHITE_INK,
         BLACK_PANEL_EDGE: BLACK_PANEL_EDGE,
         fillOf: fillOf, tileOf: tileOf, inkOf: inkOf, antiOf: antiOf,
-        onDarkOf: onDarkOf, edgeOf: edgeOf
+        onDarkOf: onDarkOf, edgeOf: edgeOf, inkNameOf: inkNameOf, antiNameOf: antiNameOf
     };
 }

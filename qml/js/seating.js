@@ -155,27 +155,31 @@ function edgesOf(count, turns) {
 
 /* ---- the grid in pixels (QML has no grid layout) ----
  * Track sizes for a track list over `total` px: fixed tracks ("52u")
- * take 52 × unit, and the fractions ("3fr") share what is left. */
-function trackSizes(spec, total, unit) {
+ * take 52 × unit, and the fractions ("3fr") share what is left after the
+ * fixed tracks and the `gap` px between tracks. */
+function trackSizes(spec, total, unit, gap) {
+    gap = gap || 0;
     var tracks = cellsOf(spec).map(function (t) {
         var m = /^(\d+(?:\.\d+)?)(fr|u)$/.exec(t);
         if (!m) throw new Error("bad track: " + t);
         return { n: Number(m[1]), fr: m[2] === "fr" };
     });
-    var fixed = 0, frs = 0;
+    var fixed = gap * (tracks.length - 1), frs = 0;
     tracks.forEach(function (t) { if (t.fr) frs += t.n; else fixed += t.n * unit; });
     var free = Math.max(0, total - fixed);
     return tracks.map(function (t) { return t.fr ? free * t.n / frs : t.n * unit; });
 }
 
-/* Every area of a grid as a rectangle: { name: { x, y, width, height } }.
- * An area must be a rectangle of cells. */
-function areaRects(layout, width, height, unit) {
-    var cols = trackSizes(layout.columns, width, unit);
-    var rows = trackSizes(layout.rows, height, unit);
-    function starts(sizes) {
-        var at = [0];
-        for (var i = 0; i < sizes.length; i++) at.push(at[i] + sizes[i]);
+/* Every area of a grid as a rectangle: { name: { x, y, width, height } },
+ * inside a `pad` px margin with `gap` px between tracks. An area must be
+ * a rectangle of cells. */
+function areaRects(layout, width, height, unit, gap, pad) {
+    gap = gap || 0; pad = pad || 0;
+    var cols = trackSizes(layout.columns, width - pad * 2, unit, gap);
+    var rows = trackSizes(layout.rows, height - pad * 2, unit, gap);
+    function starts(sizes) {          // [start of track i] and, last, the far edge
+        var at = [], pos = pad;
+        for (var i = 0; i < sizes.length; i++) { at.push(pos); pos += sizes[i] + gap; }
         return at;
     }
     var cx = starts(cols), ry = starts(rows), span = {};
@@ -195,26 +199,55 @@ function areaRects(layout, width, height, unit) {
     Object.keys(span).forEach(function (name) {
         var a = span[name];
         out[name] = { x: cx[a.c0], y: ry[a.r0],
-                      width: cx[a.c1 + 1] - cx[a.c0], height: ry[a.r1 + 1] - ry[a.r0] };
+                      width: cx[a.c1] + cols[a.c1] - cx[a.c0], height: ry[a.r1] + rows[a.r1] - ry[a.r0] };
     });
     return out;
 }
 
+/* A rectangle grown by half a gap on each side, and out to the screen's
+ * edge where only the margin lies between: the areas' touch rectangles
+ * then cover the whole screen, gutters included, without overlapping. */
+function touchRect(r, width, height, gap, pad) {
+    var h = gap / 2, x0 = r.x - h, y0 = r.y - h, x1 = r.x + r.width + h, y1 = r.y + r.height + h;
+    if (r.x <= pad + 0.5) x0 = 0;
+    if (r.y <= pad + 0.5) y0 = 0;
+    if (r.x + r.width >= width - pad - 0.5) x1 = width;
+    if (r.y + r.height >= height - pad - 0.5) y1 = height;
+    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
 /* The table for `count` players in a width × height screen, turned
- * `turns` quarter turns, with `unit` px per layout unit:
- *   { seats: [{ x, y, width, height, face, rotation }], bar: { x, y,
- *     width, height, direction } }   direction "row" | "column" */
-function tableLayout(count, turns, width, height, unit) {
+ * `turns` quarter turns, with `unit` px per layout unit, `gap` px between
+ * areas and a `pad` px margin:
+ *   { seats: [{ x, y, width, height, face, rotation, atTop, touch }],
+ *     bar: { x, y, width, height, direction, atTop, touch } }
+ * direction "row" | "column"; atTop: the area reaches the top edge of
+ * the screen (where the camera cutout is); touch: the area's share of
+ * the screen, gutters included (touchRect). */
+function tableLayout(count, turns, width, height, unit, gap, pad) {
+    gap = gap || 0; pad = pad || 0;
     var s = seatingOf(count, turns);
-    var rects = areaRects(s, width, height, unit);
+    var rects = areaRects(s, width, height, unit, gap, pad);
+    function place(r, extra) {
+        var out = { x: r.x, y: r.y, width: r.width, height: r.height,
+                    atTop: r.y <= pad + 0.5, touch: touchRect(r, width, height, gap, pad) };
+        for (var k in extra) out[k] = extra[k];
+        return out;
+    }
     var seats = s.faces.map(function (face, i) {
-        var r = rects["s" + i];
-        return { x: r.x, y: r.y, width: r.width, height: r.height,
-                 face: face, rotation: rotationFor(face) };
+        return place(rects["s" + i], { face: face, rotation: rotationFor(face) });
     });
-    var b = rects.bar;
-    return { seats: seats,
-             bar: { x: b.x, y: b.y, width: b.width, height: b.height, direction: s.bar } };
+    return { seats: seats, bar: place(rects.bar, { direction: s.bar }) };
+}
+
+/* Which LOCAL edge of a seat's panel lies along the top of the screen,
+ * where the camera cutout is: "" none, or "bottom", "left", "right".
+ * Turning a panel to face `face` puts its local bottom at that edge;
+ * a left-facing panel has its local left at the top of the screen, a
+ * right-facing one its local right, a top-facing one its bottom. */
+function cutoutEdge(face, atTop) {
+    if (!atTop) return "";
+    return { top: "bottom", left: "left", right: "right", bottom: "" }[face];
 }
 
 /* ---------- node test shim (inert in QML) ---------- */
@@ -229,6 +262,8 @@ if (typeof module !== "undefined" && module.exports) {
         edgesOf: edgesOf,
         trackSizes: trackSizes,
         areaRects: areaRects,
-        tableLayout: tableLayout
+        touchRect: touchRect,
+        tableLayout: tableLayout,
+        cutoutEdge: cutoutEdge
     };
 }

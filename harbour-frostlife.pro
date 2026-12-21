@@ -10,6 +10,12 @@ DISTFILES += \
     qml/components/CounterChip.qml \
     qml/components/StepperRow.qml \
     qml/components/TouchZone.qml \
+    qml/components/Icon.qml \
+    qml/components/RoundedPart.qml \
+    qml/components/StripBox.qml \
+    qml/components/TableSeat.qml \
+    qml/components/TableBar.qml \
+    qml/components/TableView.qml \
     qml/spike/TableSpikePage.qml \
     qml/spike/SpikeSeat.qml \
     qml/pages/MainPage.qml \

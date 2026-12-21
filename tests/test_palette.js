@@ -111,4 +111,9 @@ for (const [vision, m] of Object.entries(VISION)) {
     ok(worst >= 13, vision + ": every pair at least 13 apart (closest " + pair + " " + worst.toFixed(2) + ")");
 }
 
+section("ink names");
+ok(Object.keys(P.SHADES).every((id) => P.inkNameOf(id) !== P.antiNameOf(id)
+    && (P.inkNameOf(id) === "black") === (P.inkOf(id) === P.BLACK_INK)), "ink and anti name the two icon inks");
+ok(P.inkNameOf("black") === "white" && P.inkNameOf("gold") === "black", "black panels take white icons");
+
 done();

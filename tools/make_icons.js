@@ -47,6 +47,9 @@ const ICONS = {
 };
 const FILLED = ["dead"];
 const INKS = { black: "#000000", white: "#ffffff" };
+// the centre bar's icons on the canvas: at rest, pressed, and showing a result
+const BAR_ICONS = ["undo", "newgame", "coin", "coin-rim", "d20", "menu"];
+const BAR_INKS = { bar: "#dbe6ed", accent: "#8cc4ea", gold: "#f0d27a" };
 
 function svg(name, ink) {
     const paint = FILLED.indexOf(name) >= 0
@@ -61,10 +64,12 @@ function files() {
     const out = {};
     for (const name of Object.keys(ICONS))
         for (const ink of Object.keys(INKS)) out[name + "-" + ink + ".svg"] = svg(name, INKS[ink]);
+    for (const name of BAR_ICONS)
+        for (const ink of Object.keys(BAR_INKS)) out[name + "-" + ink + ".svg"] = svg(name, BAR_INKS[ink]);
     return out;
 }
 
-module.exports = { ICONS, INKS, files };
+module.exports = { ICONS, INKS, BAR_ICONS, BAR_INKS, files };
 
 if (require.main === module) {
     const dir = path.join(__dirname, "..", "qml", "icons");

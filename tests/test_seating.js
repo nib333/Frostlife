@@ -120,4 +120,33 @@ ok(fits, "every count and turn: seats and bar tile the whole screen");
 const a3 = S.areaRects(S.seatingOf(3), 300, 552, 1);
 ok(a3.s2.width === 300 && a3.s2.height === 200 && a3.bar.y === 300, "an area spanning two columns");
 
+section("gaps, touch areas and the camera");
+const g = 6, pad = 6;
+let tiles = true, cover = true, inside = true;
+for (let n = 2; n <= 6; n++) {
+    const L = S.tableLayout(n, 0, 1080, 2400, u, g, pad);
+    const areas = L.seats.concat([L.bar]);
+    // the touch areas tile the screen exactly, gutters included
+    const touchArea = areas.reduce((a, r) => a + r.touch.width * r.touch.height, 0);
+    if (Math.abs(touchArea - 1080 * 2400) > 1e-3) cover = false;
+    for (const r of areas) {
+        if (r.x < pad - 1e-9 || r.y < pad - 1e-9 || r.x + r.width > 1080 - pad + 1e-9
+            || r.y + r.height > 2400 - pad + 1e-9) inside = false;
+        if (r.touch.x > r.x || r.touch.y > r.y || r.touch.x + r.touch.width < r.x + r.width
+            || r.touch.y + r.touch.height < r.y + r.height) tiles = false;
+    }
+}
+ok(inside, "every area keeps the margin");
+ok(tiles, "every touch area holds its own area");
+ok(cover, "the touch areas cover the whole screen, gutters included");
+const g4 = S.tableLayout(4, 0, 1080, 2400, u, g, pad);
+ok(Math.abs(g4.seats[1].x - (g4.seats[0].x + g4.seats[0].width + g)) < 1e-9, "a gap between neighbours");
+ok(Math.abs(g4.bar.height - 52 * u) < 1e-9, "fixed tracks keep their size with gaps");
+same(g4.seats.map((s) => s.atTop), [true, true, false, false], "which seats reach the top of the screen");
+same(g4.seats.map((s) => S.cutoutEdge(s.face, s.atTop)), ["left", "right", "", ""],
+     "the camera sits at a top side seat's local left or right");
+const g2 = S.tableLayout(2, 0, 1080, 2400, u, g, pad);
+same(g2.seats.map((s) => S.cutoutEdge(s.face, s.atTop)), ["bottom", ""], "and at the top end seat's strip");
+ok(S.tableLayout(6, 0, 1080, 2400, u, g, pad).bar.atTop && !g4.bar.atTop, "the spine reaches the top, the bar not");
+
 done();
